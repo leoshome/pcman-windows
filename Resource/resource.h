@@ -159,6 +159,7 @@
 #define IDD_WWWHOME                     404
 #define IDD_HYPERLINK                   404
 #define IDD_TRIGGER                     405
+#define IDD_IMAGEPREVIEW                406
 #define ID_FIRST_BBS_FAVORITE           500
 #define ID_LAST_BBS_FAVORITE            1000
 #define IDC_ADDRESS                     1000
@@ -639,6 +640,13 @@
 #define ID_ANSI_FORMAT_LEGACY           33053
 #define ID_ANSI_FORMAT_SGR66            33054
 #define ID_ANSI_FORMAT_HELP             33055
+#define IDC_IMG_PREVIEW_ENABLE          1144
+#define IDC_IMG_PREVIEW_WHITELIST       1145
+#define IDC_IMG_TRUSTED_LIST            1146
+#define IDC_IMG_DOMAIN_EDIT             1147
+#define IDC_IMG_DOMAIN_ADD              1148
+#define IDC_IMG_DOMAIN_DEL              1149
+#define IDC_IMG_DOMAIN_RESET            1150
 
 // Next default values for new objects
 // 
@@ -646,7 +654,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        189
 #define _APS_NEXT_COMMAND_VALUE         33056
-#define _APS_NEXT_CONTROL_VALUE         1144
+#define _APS_NEXT_CONTROL_VALUE         1151
 #define _APS_NEXT_SYMED_VALUE           154
 #endif
 #endif
