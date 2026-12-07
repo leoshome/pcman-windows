@@ -476,8 +476,10 @@ void CImagePreview::EnsureWindow(HWND owner)
 		RegisterClassExA(&wc);
 	}
 
+	// WS_EX_TRANSPARENT | WS_EX_LAYERED mirrors CSS pointer-events: none so oversized popups
+	// overlapping the cursor never trigger WM_MOUSELEAVE flicker on the owner view.
 	popup_ = CreateWindowExA(
-		WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+		WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED,
 		kWindowClass,
 		"",
 		WS_POPUP | WS_BORDER,
@@ -486,6 +488,8 @@ void CImagePreview::EnsureWindow(HWND owner)
 		nullptr,
 		inst,
 		this);
+	if (popup_)
+		SetLayeredWindowAttributes(popup_, 0, 255, LWA_ALPHA);
 }
 
 const char* CImagePreview::DefaultTrustedDomains()
@@ -843,6 +847,9 @@ LRESULT CALLBACK CImagePreview::WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPAR
 		delete payload;
 		return 0;
 	}
+
+	case WM_NCHITTEST:
+		return HTTRANSPARENT;
 
 	case WM_ERASEBKGND:
 		return 1;
