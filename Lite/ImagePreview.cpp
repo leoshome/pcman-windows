@@ -15,8 +15,6 @@
 
 namespace {
 
-constexpr UINT_PTR kHoverTimerId = 1;
-constexpr UINT kHoverDelayMs = 280;
 constexpr UINT kMsgPreviewReady = WM_APP + 1;
 constexpr size_t kMaxDownloadBytes = 10 * 1024 * 1024;
 constexpr size_t kMaxCacheItems = 32;
@@ -562,7 +560,7 @@ void CImagePreview::OnHover(HWND owner, const char* url, POINT client_pt,
 	active_url_.clear();
 	error_reason_.clear();
 	state_->generation.fetch_add(1);
-	SetTimer(popup_, kHoverTimerId, kHoverDelayMs, nullptr);
+	StartFetch();
 }
 
 void CImagePreview::Hide()
@@ -577,10 +575,7 @@ void CImagePreview::Hide()
 	current_image_.reset();
 	state_->generation.fetch_add(1);
 	if (popup_ && IsWindow(popup_))
-	{
-		KillTimer(popup_, kHoverTimerId);
 		ShowWindow(popup_, SW_HIDE);
-	}
 }
 
 void CImagePreview::Destroy()
@@ -596,10 +591,7 @@ void CImagePreview::Destroy()
 	preview_state_ = PreviewState::Hidden;
 	current_image_.reset();
 	if (popup_ && IsWindow(popup_))
-	{
-		KillTimer(popup_, kHoverTimerId);
 		DestroyWindow(popup_);
-	}
 	popup_ = nullptr;
 	owner_ = nullptr;
 }
@@ -816,15 +808,6 @@ LRESULT CALLBACK CImagePreview::WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPAR
 	auto* self = reinterpret_cast<CImagePreview*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
 	switch (msg)
 	{
-	case WM_TIMER:
-		if (wparam == kHoverTimerId && self)
-		{
-			KillTimer(hwnd, kHoverTimerId);
-			self->StartFetch();
-			return 0;
-		}
-		break;
-
 	case kMsgPreviewReady:
 	{
 		auto* payload = reinterpret_cast<PreviewPayload*>(lparam);
