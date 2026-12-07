@@ -636,17 +636,18 @@
 #define IDS_IDLE_CUSTOM_HELP            33051
 #define IDC_IDLE_MODE                   1142
 #define IDC_IDLE_HINT                   1143
+#define IDC_AUTOFONT_ASPECT             1144
 #define ID_ANSI_FORMAT_AUTO             33052
 #define ID_ANSI_FORMAT_LEGACY           33053
 #define ID_ANSI_FORMAT_SGR66            33054
 #define ID_ANSI_FORMAT_HELP             33055
-#define IDC_IMG_PREVIEW_ENABLE          1144
-#define IDC_IMG_PREVIEW_WHITELIST       1145
-#define IDC_IMG_TRUSTED_LIST            1146
-#define IDC_IMG_DOMAIN_EDIT             1147
-#define IDC_IMG_DOMAIN_ADD              1148
-#define IDC_IMG_DOMAIN_DEL              1149
-#define IDC_IMG_DOMAIN_RESET            1150
+#define IDC_IMG_PREVIEW_ENABLE          1145
+#define IDC_IMG_PREVIEW_WHITELIST       1146
+#define IDC_IMG_TRUSTED_LIST            1147
+#define IDC_IMG_DOMAIN_EDIT             1148
+#define IDC_IMG_DOMAIN_ADD              1149
+#define IDC_IMG_DOMAIN_DEL              1150
+#define IDC_IMG_DOMAIN_RESET            1151
 
 // Next default values for new objects
 // 
@@ -654,7 +655,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        189
 #define _APS_NEXT_COMMAND_VALUE         33056
-#define _APS_NEXT_CONTROL_VALUE         1151
+#define _APS_NEXT_CONTROL_VALUE         1152
 #define _APS_NEXT_SYMED_VALUE           154
 #endif
 #endif
