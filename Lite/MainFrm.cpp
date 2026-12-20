@@ -2238,16 +2238,16 @@ void CMainFrame::OnAddToHome()
 	DWORD len = 0;
 	if (file.Open(ConfigPath + HOMEPAGE_FILENAME, CFile::modeRead))
 	{
-		len = file.GetLength();
+		len = static_cast<DWORD>(file.GetLength());
 		data = new char[len+2];
 		file.Read(data, len);
+		data[len] = 0;
 		file.Abort();
 		if (strstr(data, txt))
 		{
 			delete []data;
 			return;
 		}
-		data[len] = 0;
 	}
 
 	if (file.Open(ConfigPath + HOMEPAGE_FILENAME, CFile::modeCreate | CFile::modeWrite))
@@ -2465,7 +2465,7 @@ void CMainFrame::OpenLastSession()
 	CFile logf;
 	if (logf.Open(ConfigPath + SESSION_FILENAME, CFile::modeRead))
 	{
-		DWORD len = logf.GetLength();
+		DWORD len = static_cast<DWORD>(logf.GetLength());
 		char* buf = new char[len + 1];
 		logf.Read(buf, len);
 		buf[len] = '\0';

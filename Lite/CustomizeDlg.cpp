@@ -213,7 +213,7 @@ void CCustomizeDlg::OnDel()
 	hkedit_.Reset();
 
 	std::vector<ACCEL> accels = accel_table_.GetByCmd(data->cmd);
-	if (key_sel >= 0 && key_sel < accels.size()) {
+	if (key_sel >= 0 && key_sel < static_cast<int>(accels.size())) {
 		accel_table_.Delete(accels[key_sel]);
 	}
 

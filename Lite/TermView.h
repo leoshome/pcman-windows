@@ -103,7 +103,6 @@ public:
 	LRESULT OnInputLangChange(WPARAM wparam, LPARAM lparam);
 	inline UINT GetCodePage(){ return cp_id; }
 	void SetCodePage(UINT nCodePageId);
-	inline BOOL IsWinNT(){ return os_ver_nt; }
 	DWORD ime_prop;
 
 	inline void ShowCaret()
@@ -219,7 +218,6 @@ public:
 protected:
 	CChiConv chi_conv;
 	UINT cp_id;
-	BOOL os_ver_nt;
 	void ConnectSocket(CTelnetConn* new_telnet);
 	void ConnectTcp(CTelnetConn* new_telnet, CString host, unsigned short port);
 	LRESULT OnSocket(WPARAM wparam, LPARAM lparam);

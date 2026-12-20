@@ -188,7 +188,6 @@ CTermView::CTermView()
 
 	cp_id = ::GetACP();
 	ime_prop = ImmGetProperty(GetKeyboardLayout(0), IGP_PROPERTY);
-	os_ver_nt = ::GetVersion() < 0x80000000 ? TRUE : FALSE;
 
 }
 
@@ -1414,7 +1413,7 @@ void CTermView::OnEditPastefile()
 		CFile file;
 		if (file.Open(dlg.GetPathName(), CFile::modeRead))
 		{
-			int len = file.GetLength();
+			int len = static_cast<int>(file.GetLength());
 			char *data = new char[len+1];
 			file.Read(data, len);
 			data[len] = 0;
@@ -2580,7 +2579,7 @@ BOOL CTermView::OpenAnsFile(LPCTSTR filepath)
 		parent->tab.SetItemText(parent->tab.GetCurSel(), title);
 		telnet->name = title;
 
-		int len = file.GetLength();
+		int len = static_cast<int>(file.GetLength());
 		char *data = new char[len];
 		file.Read(data, len);
 		char *pdata = data, *eod = data + len;
@@ -3154,7 +3153,6 @@ void CTermView::OnLayoutChanged()
 void CTermView::ConnectStr(CString name, CString dir)
 {
 	CString url;
-	unsigned short port;
 	int i = name.Find('\t');
 	url = name.Mid(i + 1);
 	char type = name[0];
@@ -3404,18 +3402,9 @@ void CTermView::CopySelText()
 
 	if (!seltext.IsEmpty())
 	{
-		if (IsWinNT())
-		{
-			CStringW unicode = DecodeText(seltext);
-			CClipboard::SetTextW(m_hWnd, unicode);
-			paste_block = telnet->sel_block;
-		}
-		// !WinNT
-		else
-		{
-			CClipboard::SetText(m_hWnd, seltext);
-			paste_block = telnet->sel_block;
-		}
+		CStringW unicode = DecodeText(seltext);
+		CClipboard::SetTextW(m_hWnd, unicode);
+		paste_block = telnet->sel_block;
 	}
 
 	if (AppConfig.auto_cancelsel)

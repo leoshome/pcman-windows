@@ -711,7 +711,7 @@ UINT CMouseGesture::OnMouseMove(MOUSEHOOKSTRUCT *pMHS)
 			DWORD dw1;
 
 			dw1 = strlen(buf) + strlen(m_szDirctionNow) + 1;
-			if (dw1 < m_dwDirction_BufLen)
+			if (dw1 < static_cast<DWORD>(m_dwDirction_BufLen))
 			{
 				strcat(m_szDirctionNow, buf);
 

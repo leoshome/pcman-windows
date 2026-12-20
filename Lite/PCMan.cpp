@@ -100,8 +100,8 @@ BOOL CApp::InitInstance()
 			ShellExecute( NULL, "open", "http://pcman.openfoundry.org/faq.html", NULL, NULL, SW_SHOW );
 		}
 	*/
-	// Supporting per-user settings under Windows NT/2000/xp/Vista
-	if (IsWinNT() && !IsFileExist(AppPath + "Portable"))
+	// Settings are per user, unless the Portable file exists
+	if (!IsFileExist(AppPath + "Portable"))
 	{
 		BOOL ret = SHGetSpecialFolderPath(NULL, ConfigPath.GetBuffer(_MAX_PATH),
 										  CSIDL_APPDATA, TRUE);
@@ -267,7 +267,7 @@ bool ReadFileAppend(const CString& path, std::string* buf)
 	if (!f.Open(path, CFile::modeRead))
 		return false;
 	size_t orig_buf_size = buf->size();
-	size_t size = f.GetLength();
+	size_t size = static_cast<size_t>(f.GetLength());
 	buf->resize(orig_buf_size + size);
 	if (f.Read(&(*buf)[orig_buf_size], size) != size)
 	{

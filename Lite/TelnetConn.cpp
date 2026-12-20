@@ -2447,7 +2447,7 @@ void CTelnetConn::Delete(int num)
 		num = site_settings.cols_per_page - cursor_pos.x;
 
 	int len = site_settings.cols_per_page - (cursor_pos.x + num);
-	strncpy(curstr + cursor_pos.x , curstr + cursor_pos.x + num , len);
+	memmove(curstr + cursor_pos.x, curstr + cursor_pos.x + num, len);	//來源與目的重疊
 	osc_links.Copy(curstr, cursor_pos.x, curstr, cursor_pos.x + num, len, site_settings.cols_per_page);
 	osc_links.Erase(curstr, cursor_pos.x + len, num);
 	memmove(GetLineAttr(curstr) + cursor_pos.x,
