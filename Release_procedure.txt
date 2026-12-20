@@ -10,6 +10,11 @@ PCMan Lite release procedure
    dist/PCMan.<yyyymmdd>.zip.
 5. Tag the commit and attach the zip to the GitHub release.
 
+Files that users may change (settings, favorites, site list, keyboard maps,
+symbols) belong in Lite/Data/Defaults. PCMan copies the missing ones at
+startup. Never put them elsewhere in Lite/Data, or unpacking a new version
+over an old one will overwrite the user's files.
+
 Installer (optional)
 --------------------
 

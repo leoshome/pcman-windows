@@ -8,6 +8,7 @@
 
 #include <wininet.h>
 #include "WinUtils.h"
+#include "FileUtil.h"
 
 #include "SearchPlugin.h"
 #include "OleImage.h"
@@ -85,6 +86,10 @@ BOOL CApp::InitInstance()
 	AppPath.ReleaseBuffer();
 	AppPath = AppPath.Left(AppPath.ReverseFind('\\') + 1);
 	DefaultConfigPath = AppPath + CONFIG_DIR;
+
+	// The release zip keeps user-changeable files only under Defaults, so that
+	// unpacking a new version over an old one leaves the user's own files alone.
+	CopyMissingFiles(AppPath + "Defaults\\", AppPath);
 
 	/*
 		// Test for PCMan 2004
