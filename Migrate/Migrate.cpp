@@ -161,7 +161,7 @@ find_2004:
 	BOOL IsDestCombo = IsFileExist(OldConfigPath + "Webbar.bmp");
 
 	// 判斷是否支援多使用者
-	if (IsWinNT() && !IsFileExist(dest_dir + "\\Portable"))
+	if (!IsFileExist(dest_dir + "\\Portable"))
 	{
 		BOOL ret = SHGetSpecialFolderPath(NULL, ConfigPath.GetBuffer(_MAX_PATH),
 										  CSIDL_APPDATA, TRUE);
