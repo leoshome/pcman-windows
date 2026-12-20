@@ -4,11 +4,17 @@ PCMan Lite release procedure
 1. Update the version values in Version_Set_Lite.bat.
    The build regenerates Lite/Version.h from this file.
 2. Add the release notes to Lite/Data/changelog.txt.
-3. Commit the changes. The zip takes every file except PCMan.exe from the
-   current commit, so uncommitted changes are not packed.
-4. Run Package_Release.bat. It builds Release|Win32 and creates
-   dist/PCMan.<yyyymmdd>.zip.
-5. Tag the commit and attach the zip to the GitHub release.
+3. Build Release|Win32 once so Lite/Version.h is regenerated, then commit the
+   changes. The zip takes every file except PCMan.exe from the current commit,
+   so uncommitted changes are not packed.
+4. Merge into master, then push a tag named after the version: 20261206, or
+   20261206v2 to release the same version again.
+5. GitHub Actions (.github/workflows/build.yml) checks that the tag matches the
+   version and the changelog, builds, runs the tests and creates a draft
+   release with the zip attached. Review the draft and publish it.
+
+Package_Release.bat creates the same zip on your own computer, as
+dist/PCMan.<yyyymmdd>.zip.
 
 Files that users may change (settings, favorites, site list, keyboard maps,
 symbols) belong in Lite/Data/Defaults. PCMan copies the missing ones at

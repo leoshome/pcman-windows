@@ -20,6 +20,12 @@ MSBuild Tests/TerminalBoundaryTests.vcxproj /p:Configuration=Debug /p:Platform=W
 ./Tests/bin/Debug/TerminalBoundaryTests.exe
 ```
 
+一次建置並執行全部自動測試 (約 2 分鐘，GitHub Actions 也使用此腳本)：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Run-Tests.ps1 -Configuration Release
+```
+
 `Sgr66Tests` 會讀取同組態 PCMan 的選單資源。`WindowsTerminalRowTests` 需要字碼表目錄參數，例如 `./Tests/bin/Debug/WindowsTerminalRowTests.exe Lite/Data`。各模型的規格見[終端機行為](../Docs/Terminal-Model.md)。
 
 | PowerShell 入口 | 用途與執行時機 |
