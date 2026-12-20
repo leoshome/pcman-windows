@@ -13,22 +13,27 @@ PCMan
 
 首次釋出時間 2007.01.01
 
-Getting started
----
-   * [PCMan程式專案建置和執行：逐步解說](../../wiki/Building_PCMan)
-
 使用 Visual Studio 2026 建置
 ---
 
-請安裝「使用 C++ 的桌面開發」工作負載，並包含下列元件：
+1. 安裝 Visual Studio 2026 (Community 版即可)。專案使用 v143 工具集，
+   因此也可以使用 Visual Studio 2022 17.14。
+2. 開啟 `PCMan.sln`。若缺少元件，Visual Studio 會依 [.vsconfig](.vsconfig)
+   在方案總管提示安裝。也可以在 Visual Studio Installer 選擇「匯入設定」並指定此檔案。
+3. 選擇 `Debug|Win32` 或 `Release|Win32` 後建置。專案只有 32 位元 (Win32) 組態。
 
-* MSVC v143 x86/x64 建置工具
-* 適用於 x86 的 MFC
-* Windows 11 SDK 
-* vcpkg
+首次建置時，vcpkg 會自動下載及編譯相依套件，需要能連線到 GitHub，
+並比平常多花一些時間。套件版本固定在 `vcpkg.json`。
 
-開啟 `PCMan.sln` 後可直接建置 `Debug|Win32` 或 `Release|Win32`。專案已啟用
-vcpkg manifest，首次建置會自動下載及編譯相依套件。
+手動安裝時，請選擇「使用 C++ 的桌面開發」工作負載，並在「個別元件」確認下列項目。
+「最新」版的 MSVC 與 MFC 不能取代 v143 的版本：
+
+| 元件 | 英文名稱 |
+| --- | --- |
+| MSVC v143 - VS 2022 C++ x64/x86 組建工具 (v14.44-17.14) | MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14) |
+| 適用於 v143 組建工具的 C++ v14.44 (17.14) MFC (x86 和 x64) | C++ v14.44 (17.14) MFC for v143 build tools (x86 & x64) |
+| Windows 11 SDK (10.0.26100) | Windows 11 SDK (10.0.26100) |
+| vcpkg 套件管理員 | vcpkg package manager |
 
 也可以在 Developer PowerShell for Visual Studio 中執行：
 
@@ -39,6 +44,16 @@ msbuild PCMan.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=Win32
 WebSocket 連線使用 Windows 內建的 WinHTTP，不需要額外部署 WebSocket、OpenSSL
 或其他 TLS 程式庫；WSS 連線需要 Windows 8 以上。快捷鍵 JSON 讀寫使用
 `nlohmann/json`，由 vcpkg manifest 自動還原。
+
+常見建置錯誤
+---
+
+| 訊息 | 原因與處理 |
+| --- | --- |
+| `MSB8020` 找不到建置工具 (v143) | 未安裝 MSVC v143 組建工具。不要改用「重定目標方案」升級工具集 |
+| `MSB8041` 需要 MFC 程式庫 | 未安裝 v143 的 MFC。只安裝「最新」版 MFC 仍會出現此錯誤 |
+| `PCMAN001` 找不到 vcpkg | 未安裝 vcpkg 套件管理員 |
+| vcpkg 下載失敗 | 無法連線到 GitHub。請檢查網路、Proxy 或防火牆後重新建置 |
 
 執行需求
 ---

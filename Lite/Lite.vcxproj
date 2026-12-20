@@ -80,6 +80,8 @@
       <HeaderFileName />
     </Midl>
     <ClCompile>
+      <!-- Narrow strings hold Big5 at run time, whatever the build machine's locale. Do not use /utf-8. -->
+      <AdditionalOptions>/execution-charset:.950 %(AdditionalOptions)</AdditionalOptions>
       <Optimization>Disabled</Optimization>
       <AdditionalIncludeDirectories>..\SimpXmlParser;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;BUILD_UI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -137,6 +139,8 @@ popd</Command>
       <HeaderFileName />
     </Midl>
     <ClCompile>
+      <!-- Narrow strings hold Big5 at run time, whatever the build machine's locale. Do not use /utf-8. -->
+      <AdditionalOptions>/execution-charset:.950 %(AdditionalOptions)</AdditionalOptions>
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
       <AdditionalIncludeDirectories>..\SimpXmlParser;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -607,6 +611,10 @@ popd</Command>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="$(VCInstallDir)vcpkg\scripts\buildsystems\msbuild\vcpkg.targets" Condition="'$(PCManImportBundledVcpkg)' == 'true' And Exists('$(VCInstallDir)vcpkg\scripts\buildsystems\msbuild\vcpkg.targets')" />
+  <!-- Without vcpkg the only symptom is C1083 on nlohmann/json.hpp, so stop earlier with a clear reason. -->
+  <Target Name="PCManCheckVcpkg" BeforeTargets="PreBuildEvent;ClCompile" Condition="'$(VcpkgPropsImported)' != 'true'">
+    <Error Code="PCMAN001" Text="找不到 vcpkg，無法取得 nlohmann/json。請在 Visual Studio Installer 安裝「vcpkg 套件管理員」(vcpkg package manager)，重新開啟 Visual Studio 後再建置。詳見 Readme.md 的「常見建置錯誤」。" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>
