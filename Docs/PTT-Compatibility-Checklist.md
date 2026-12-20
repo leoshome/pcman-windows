@@ -33,11 +33,6 @@
 | Keep-Alive 未回覆時斷線或自動重連 | 未實作，另行評估。公告說明 WONT 是正常回覆，不代表連線失敗 |
 | 黑名單、短網址設定 | 維持暫停 |
 
-### 尚無驗收結果的人工項目
-
-- 常用字串：按 Ctrl+Enter 新增，貼上帶色的「ブルアカMAD音楽祭」，核對文字、色碼與 ANSI 勾選；重開後再核對，並以本機 ANSI 編輯器確認送出結果。測試請用本機設定，避免改到版控內的預設 `FUS`。
-- Big5 右邊界：執行 `powershell -NoProfile -File Tests/Start-TerminalBoundaryFixture.ps1 -Big5EdgeOnly`，以 Big5、80×24 連到 `telnet://127.0.0.1:22307`。第 4 列開頭應為「中X」，第 6 列末欄應為「!」。
-
 ## 已知限制
 
 - 以 UTF-8 連線時，登入畫面可能短暫亂碼後恢復。

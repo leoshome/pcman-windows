@@ -6,6 +6,8 @@ REM Usage:  Package_Release.bat            build, then package
 REM         Package_Release.bat nobuild    package the existing PCMan.exe
 REM
 REM Zip contents = files under Lite\Release\PCMan as committed in git (HEAD)
+REM                + License.txt and OpenSourceLicenses.txt as committed (HEAD);
+REM                  the About dialog reads OpenSourceLicenses.txt
 REM                + the built Lite\Release\PCMan\PCMan.exe
 REM Local settings in that folder (site .ini, History, edited Config.ini)
 REM are never packed, because the files are taken from git, not from disk.
@@ -65,11 +67,13 @@ if exist "%STAGE%" rmdir /s /q "%STAGE%"
 mkdir "%STAGE%" || goto :fail
 
 REM Committed files only, so local settings never leak into the package
-git archive --format=zip -o "%DIST%\committed.zip" HEAD "%PKG_SRC%" || (echo [ERROR] git archive failed. & goto :fail)
+git archive --format=zip -o "%DIST%\committed.zip" HEAD "%PKG_SRC%" License.txt OpenSourceLicenses.txt || (echo [ERROR] git archive failed. & goto :fail)
 powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path '%DIST%\committed.zip').Path, (Resolve-Path '%STAGE%').Path)" || (echo [ERROR] Extracting committed files failed. & goto :fail)
 del /q "%DIST%\committed.zip"
 
 copy /y "%EXE%" "%STAGE%\Lite\Release\PCMan\" >nul || goto :fail
+copy /y "%STAGE%\License.txt" "%STAGE%\Lite\Release\PCMan\" >nul || goto :fail
+copy /y "%STAGE%\OpenSourceLicenses.txt" "%STAGE%\Lite\Release\PCMan\" >nul || goto :fail
 
 if exist "%ZIP%" del /q "%ZIP%"
 REM Add entries one by one so paths use '/' (CreateFromDirectory writes '\' on Windows PowerShell)
