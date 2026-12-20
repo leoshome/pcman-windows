@@ -2289,6 +2289,10 @@ void CTermView::DrawUtf8Line(CDC& dc, LPCSTR line, BYTE* selectionBegin, BYTE* s
 	const auto selected = [&](int x) {
 		return selectionBegin && attrs + x >= selectionBegin && attrs + x < selectionEnd;
 	};
+	//SGR 66 雙色字：右半屬性存在後一格
+	const auto isDual = [&](int x) {
+		return row.At(x).width == 2 && row.At(x + 1).style.attribute != row.At(x).style.attribute;
+	};
 	std::wstring text;
 	std::vector<int> advances;
 	text.reserve(columns);
@@ -2298,6 +2302,7 @@ void CTermView::DrawUtf8Line(CDC& dc, LPCSTR line, BYTE* selectionBegin, BYTE* s
 		const auto& cell = row.At(x);
 		const BYTE attr = cell.style.attribute;
 		const bool invert = selected(x);
+		const bool dual = isDual(x);
 		int end = x;
 		text.clear();
 		advances.clear();
@@ -2317,15 +2322,23 @@ void CTermView::DrawUtf8Line(CDC& dc, LPCSTR line, BYTE* selectionBegin, BYTE* s
 			advances.resize(text.size(), 0);
 			advances.back() = chw * glyph.width;
 			end += glyph.width;
-			if (!AppConfig.old_textout || text.size() - begin > 1) break;
-		} while (end < columns && row.At(end).style.attribute == attr && selected(end) == invert);
+			if (dual || !AppConfig.old_textout || text.size() - begin > 1) break;
+		} while (end < columns && row.At(end).style.attribute == attr && selected(end) == invert && !isDual(end));
 
-		const UINT options = SetDCColors(&dc, attr, invert);
 		CRect rect(left_margin + x * chw, y, left_margin + end * chw, y + lineh);
-		if (!(options & ETO_OPAQUE)) FillBkRect(dc, rect, attr, invert);
-		const bool visible = !IsAttrBlink(attr) || blight || telnet->sel_end != telnet->sel_start;
-		::ExtTextOutW(dc.GetSafeHdc(), rect.left, y, options | ETO_CLIPPED, rect,
-			text.data(), visible ? static_cast<UINT>(text.size()) : 0, advances.data());
+		const auto draw = [&](BYTE color) {
+			const UINT options = SetDCColors(&dc, color, invert);
+			if (!(options & ETO_OPAQUE)) FillBkRect(dc, rect, color, invert);
+			const bool visible = !IsAttrBlink(color) || blight || telnet->sel_end != telnet->sel_start;
+			::ExtTextOutW(dc.GetSafeHdc(), rect.left, y, options | ETO_CLIPPED, rect,
+				text.data(), visible ? static_cast<UINT>(text.size()) : 0, advances.data());
+		};
+		if (dual)	//先以右半顏色輸出整個字，再輸出左半
+		{
+			draw(row.At(x + 1).style.attribute);
+			rect.right -= chw;
+		}
+		draw(attr);
 		x = end;
 	}
 }

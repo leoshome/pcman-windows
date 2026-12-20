@@ -188,6 +188,14 @@ powershell -NoProfile -File Tests/Start-Sgr66Fixture.ps1
 
 若要測試「從檔案貼上」，重跑腳本並在 C 改用該功能選取 `LegacySplitPicture.ans`。
 
+UTF-8 連線畫面：執行下列指令，編碼選 UTF-8，連線到 `telnet://127.0.0.1:22367`。畫面上每列都附有預期的顏色，按 Enter 可重畫。
+
+```powershell
+powershell -NoProfile -File Tests/Start-Sgr66Utf8Fixture.ps1
+```
+
+要比較兩個版本，可加上 `-Launch 舊版\PCMan.exe,新版\PCMan.exe`，腳本會依序啟動並在畫面標示資料夾名稱。兩份程式的 `Config.ini` 都要設 `multiple_instance=1` 與 `saved_charset=5`。
+
 ### 折行與捲動區
 
 ```powershell

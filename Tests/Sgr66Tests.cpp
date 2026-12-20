@@ -108,7 +108,7 @@ public:
     void OnText(bool fromNetwork = false);
     void ProcessAnsiEscapeSequence();
     void CheckSynchronizedOutputTimeout() {}
-    void BeginSynchronizedOutput() { sync_output.Begin(0, screen, 2, 9); }
+    void BeginSynchronizedOutput() { sync_output.Begin(0, screen, 2, 9, &encoded_rows); }
     void EndSynchronizedOutput() { sync_output.End(); }
     void CheckStrTrigger() {}
     void UpdateCursorPos() {}
@@ -280,7 +280,7 @@ static void CheckOutputMenu()
         Check(helpFlags == (MB_OK | MB_ICONINFORMATION), "help uses informational message box");
         for (const wchar_t* phrase : { L"全域設定", L"所有 BBS", L"ANSI 編輯器", L"不影響接收畫面",
             L"自動（預設）", L"PTT／PTT2 及其子網域", L"傳統 Big5 格式", L"不把既有 SGR 66 轉回舊格式",
-            L"SGR 66 相容格式", L"目標站台支援", L"UTF-8", L"不轉換文字編碼" })
+            L"SGR 66 相容格式", L"目標站台支援", L"UTF-8", L"雙色字只輸出左半顏色", L"不轉換文字編碼" })
             Check(helpText.find(phrase) != std::wstring::npos, "help explains each mode, scope and limitations");
         Check(::DestroyMenu(menu) != FALSE, "release menu and appended popup on reload");
     }
@@ -351,10 +351,105 @@ static void CheckUtf8Selection()
     Check(utf8.ui.GetUtf8Selection(false) == "A", "selection omits the unselected half of a wide glyph");
 }
 
+static TerminalCells::EncodedRow::Projection Utf8Row(CTelnetConn& conn)
+{
+    return conn.ReadUtf8Source(conn.text).ReadUtf8(8);
+}
+
+static void CheckUtf8Halves(CTelnetConn& conn, int column, int left, int right, const char* why)
+{
+    const auto row = Utf8Row(conn);
+    Check(row.At(column).width == 2 && row.At(column).style.attribute == left &&
+        row.At(column + 1).style.attribute == right, why);
+}
+
+static void CheckUtf8DualColor()
+{
+    const std::string wide = "\xe4\xb8\xad", dual = "\x1b[1;37;66;33m";
+    const std::string received = dual + wide + wide;
+    for (std::size_t split = 0; split <= received.size(); ++split)
+    {
+        CTelnetConn conn;
+        conn.ui.codePage = CP_UTF8;
+        conn.Feed(received.substr(0, split)); conn.Feed(received.substr(split));
+        CheckUtf8Halves(conn, 0, 15, 11, "UTF-8 halves keep their own colors at every split");
+        CheckUtf8Halves(conn, 2, 11, 11, "captured left color applies to one UTF-8 character");
+        Check(Utf8Row(conn).RawText(0, 4) == wide + wide, "dual color does not change UTF-8 bytes");
+    }
+    {
+        CTelnetConn conn;
+        conn.ui.codePage = CP_UTF8;
+        conn.Feed("\x1b[31m\xe4\x1b[32m\xb8\x1b[33m\xad");
+        CheckUtf8Halves(conn, 0, 1, 1, "ordinary colors inside UTF-8 bytes never split a character");
+        conn.Feed("\r\xe4" + dual + wide);
+        CheckUtf8Halves(conn, 2, 15, 11, "a broken prefix does not consume the captured color");
+        Check(conn.sgr66_attribute.Take(7) == 7, "a broken prefix leaves no captured color behind");
+    }
+    for (const std::string glyph : { std::string("\xf0\x9f\x98\x80"), wide + "\xcc\x81" })
+    {
+        CTelnetConn conn;
+        conn.ui.codePage = CP_UTF8;
+        conn.Feed(dual + glyph + "X");
+        CheckUtf8Halves(conn, 0, 15, 11, "surrogate pairs and combining marks keep both halves");
+        Check(Utf8Row(conn).At(2).style.attribute == 11, "next character uses the ordinary color");
+    }
+    for (const std::string glyph : { std::string("A"), std::string("\xc3\xa9") })
+    {
+        CTelnetConn conn;
+        conn.ui.codePage = CP_UTF8;
+        conn.Feed(dual + glyph + "X");
+        Check(Utf8Row(conn).At(0).style.attribute == 15 && Utf8Row(conn).At(1).style.attribute == 11,
+            "narrow characters use the captured color, as in Big5");
+    }
+    for (const std::string cancel : { std::string("\r"), std::string("\x18"), std::string("\x1b[K") })
+    {
+        CTelnetConn conn;
+        conn.ui.codePage = CP_UTF8;
+        conn.Feed(dual + cancel + wide);
+        CheckUtf8Halves(conn, 0, 11, 11, "controls cancel the captured UTF-8 color");
+    }
+    CTelnetConn conn;
+    conn.ui.codePage = CP_UTF8;
+    conn.Feed(received + "A");
+    conn.Feed("\x1b[34m" + wide); // An edit elsewhere in the row keeps the halves.
+    CheckUtf8Halves(conn, 0, 15, 11, "later writes keep dual color");
+    conn.sel_start = CPoint(0, 0); conn.sel_end = CPoint(5, 0);
+    for (int format : { Sgr66::Auto, Sgr66::Compatible })
+    {
+        AppConfig.ansi_output_format = format;
+        const std::string copied = conn.ui.GetSelAnsi().GetString();
+        Check(copied == "\x1b[m\x1b[0;1;37;40;66;0;1;33;40m" + wide + wide + "A\x1b[m",
+            "UTF-8 color copy exports SGR 66 before the complete character");
+        CTelnetConn decoded;
+        decoded.ui.codePage = CP_UTF8;
+        decoded.Feed(copied);
+        CheckUtf8Halves(decoded, 0, 15, 11, "copied UTF-8 dual color reads back");
+        CheckUtf8Halves(decoded, 2, 11, 11, "copied single color reads back");
+    }
+    AppConfig.ansi_output_format = Sgr66::Legacy;
+    Check(std::string(conn.ui.GetSelAnsi().GetString()).find("66") == std::string::npos,
+        "legacy format never emits SGR 66 for UTF-8");
+    AppConfig.ansi_output_format = Sgr66::Auto;
+    conn.address.server = "example.com";
+    Check(std::string(conn.ui.GetSelAnsi().GetString()).find("66") == std::string::npos,
+        "automatic format keeps other sites single-color");
+    conn.address.server = "ptt.cc";
+    conn.sel_start = CPoint(1, 0);
+    Check(std::string(conn.ui.GetSelAnsi().GetString()).find("66") == std::string::npos,
+        "half of a dual-color character is not exported");
+    conn.Feed("\x1b[?2026h\r\x1b[0;32m" + wide);
+    const auto frozen = conn.ReadUtf8Source(conn.sync_output.Row(0)).ReadUtf8(8);
+    Check(frozen.At(0).style.attribute == 15 && frozen.At(1).style.attribute == 11,
+        "synchronized output keeps the old dual color visible");
+    conn.Feed("\x1b[?2026l");
+    CheckUtf8Halves(conn, 0, 2, 2, "overwriting replaces dual color");
+}
+
 int main()
 {
     CheckOutputMenu();
     CheckUtf8Selection();
+    CheckUtf8DualColor();
     CTelnetConn conn;
     std::memset(conn.text, ' ', 8);
     std::memset(conn.colors, 7, 8);
@@ -494,7 +589,7 @@ int main()
     std::fill_n(utf8Receiver.text, 8, ' ');
     std::fill_n(utf8Receiver.colors, 8, static_cast<BYTE>(7));
     utf8Receiver.Feed("\x1b[1;37;66;33m"+utf8);
-    Check(utf8Receiver.colors[0]==11 && utf8Receiver.colors[1]==11 && utf8Receiver.colors[2]==11, "UTF8 receive keeps documented single-color fallback");
+    CheckUtf8Halves(utf8Receiver, 0, 15, 11, "UTF8 receive applies both half colors");
     CTelnetConn opaque;
     opaque.Feed("\x1b]0;\x1b[31;66;32m\x07X");
     Check(opaque.colors[0]==7 && opaque.text[0]=='X', "real OnText OSC cannot inject SGR66");

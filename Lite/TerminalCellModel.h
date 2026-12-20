@@ -106,6 +106,9 @@ namespace TerminalCells
     {
         std::uint8_t attribute = 7;
         std::uint32_t link = 0; // Opaque target ID, not a URL owned by this module.
+        // Set on the first source byte of an SGR 66 character: the last byte then
+        // holds the right half's attribute. Colors between bytes never set this.
+        bool dual = false;
     };
     struct Cell
     {

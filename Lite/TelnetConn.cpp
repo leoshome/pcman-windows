@@ -785,6 +785,7 @@ void CTelnetConn::OnText(bool fromNetwork)
 				}
 			default:	//normal plain text
 				{
+				const bool dual = sgr66_attribute.Pending();
 				const BYTE text_attr = sgr66_attribute.Take(cur_attr);
 				if (cursor_pos.y > last_line || cursor_pos.y < first_line)
 					break;
@@ -795,7 +796,7 @@ void CTelnetConn::OnText(bool fromNetwork)
 				{
 					const bool hadPrefix = utf8_decoder.Pending();
 					bool emitted = false;
-					const bool accepted = utf8_decoder.TryFeed(byte, {text_attr, 0}, [&](const auto& batch) {
+					const bool accepted = utf8_decoder.TryFeed(byte, {text_attr, 0, dual}, [&](const auto& batch) {
 						emitted = true;
 						WriteUtf8Glyph(batch.glyphs[0], hadPrefix ? utf8_prefix_link : osc_links.ActiveTarget(),
 							batch.count == 2 ? &batch.glyphs[1] : nullptr);
@@ -1965,9 +1966,8 @@ inline void CTelnetConn::SetCurrentAttributes(USHORT clr)
 {
 	if (clr == 66)
 	{
-		// Big5 rows already store an attribute per half. UTF-8 presentation
-		// keeps its existing single-color fallback instead of coloring bytes.
-		if (view->GetCodePage() == 950) sgr66_attribute.Capture(cur_attr);
+		const UINT cp = view->GetCodePage();
+		if (cp == 950 || cp == CP_UTF8) sgr66_attribute.Capture(cur_attr);
 		return;
 	}
 	if (clr < 48)
@@ -2572,13 +2572,17 @@ CString CTelnetConn::GetUtf8Range(long line, int begin, int finish, bool withCol
 	std::string bytes = row.RawText(begin, finish);
 	if (withColor)
 	{
+		const bool sgr66 = UseSgr66();	//傳統格式無法表示UTF-8雙色字，只輸出左半顏色
 		std::vector<BYTE> attributes;
 		for (int x = begin; x < finish; ++x)
 		{
 			const auto& cell = row.At(x);
 			if (cell.continuation || x + static_cast<int>(cell.width) > finish) continue;
 			const auto range = row.Source(x);
-			attributes.insert(attributes.end(), (std::max)(size_t(1), range.end - range.begin), cell.style.attribute);
+			const size_t size = (std::max)(size_t(1), range.end - range.begin);
+			attributes.push_back(cell.style.attribute);
+			attributes.insert(attributes.end(), size - 1,
+				sgr66 && cell.width == 2 ? row.At(x + 1).style.attribute : cell.style.attribute);
 		}
 		const int size = static_cast<int>(bytes.size());
 		bytes = size ? Sgr66::EncodeRange(bytes.data(), attributes.data(), size, 0, size, CP_UTF8) : "\x1b[m";
