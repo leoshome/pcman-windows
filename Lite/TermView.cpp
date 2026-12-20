@@ -120,6 +120,7 @@ BEGIN_MESSAGE_MAP(CTermView, CWnd)
 	ON_REGISTERED_MESSAGE(WM_FINDREPLACE, OnFind)
 	ON_COMMAND_RANGE(CSearchPluginCollection::ID_SEARCHPLUGIN00, CSearchPluginCollection::ID_SEARCHPLUGIN31, OnSearchPlugin)
 	ON_COMMAND(CSearchPluginCollection::ID_TRANSLATION, OnTranslation)
+	ON_COMMAND(CSearchPluginCollection::ID_GOOGLE_SEARCH_MISSING, OnGoogleSearchMissing)
 END_MESSAGE_MAP()
 
 CFont fnt;
@@ -3432,6 +3433,11 @@ void CTermView::OnTranslation()
 {
 	if (telnet && telnet->sync_output.Active()) return;
 	AppConfig.hyper_links.OpenURL(SearchPluginCollection.UrlForTranslate(GetSelText()));
+}
+
+void CTermView::OnGoogleSearchMissing()
+{
+	::MessageBoxW(m_hWnd, L"找不到 Google 搜尋外掛設定（searchplugins\\google.xml）。", L"PCMan", MB_OK | MB_ICONINFORMATION);
 }
 
 void CTermView::OnRButtonDblClk(UINT nFlags, CPoint point_In)

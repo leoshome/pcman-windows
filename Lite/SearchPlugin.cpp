@@ -554,13 +554,9 @@ int CSearchPluginCollection::AppendGoogleSearchItem(HMENU menu, const CStringW& 
 			break;
 		}
 	}
-	if (googleIndex < 0 && GetCount() > 0)
-		googleIndex = 0;
-	if (googleIndex < 0)
-		return 0;
-
+	const UINT cmdId = googleIndex >= 0 ? (ID_SEARCHPLUGIN00 + googleIndex) : ID_GOOGLE_SEARCH_MISSING;
 	const std::wstring label = GoogleSearch::FormatMenuLabel(normalized);
 	AppendMenu(menu, MF_SEPARATOR, 0, NULL);
-	::AppendMenuW(menu, MF_STRING, ID_SEARCHPLUGIN00 + googleIndex, label.c_str());
+	::AppendMenuW(menu, MF_STRING, cmdId, label.c_str());
 	return 2;
 }
