@@ -5,13 +5,14 @@ Unicode true
 
 ; HM NIS Edit Wizard helper defines
 !define PRODUCT_NAME "PCMan"
-!define SRC_DIR "Lite\Release\PCMan"
+!define SRC_DIR "Lite\Data"
+!define EXE_PATH "Lite\Release\PCMan\PCMan.exe"
 !define CONFIG_FOLDER "PCMAN"
 OutFile ".\Release\PCMan.exe"
 
 !define PRODUCT_DIR "${PRODUCT_NAME}"
 ; Version comes from the built PCMan.exe, so Version_Set_Lite.bat is the only place to change it
-!getdllversion "${SRC_DIR}\PCMan.exe" PCMAN_VER_
+!getdllversion "${EXE_PATH}" PCMAN_VER_
 !define PRODUCT_VERSION "${PCMAN_VER_1}.${PCMAN_VER_2}.${PCMAN_VER_3}"
 ; Shortcut names stay fixed across versions so upgrades overwrite them and uninstall removes them
 !define PRODUCT_SHORTCUT_NAME "${PRODUCT_NAME}"
@@ -112,6 +113,7 @@ Section SEC01
   SetOverwrite on
   ;SetOverwrite ifnewer
   File /r /x "Symbols.txt" /x "Config" /x "*.svn" /x "Portable" "${SRC_DIR}\*.*"
+  File "${EXE_PATH}"
   File "OpenSourceLicenses.txt"  ; Shown in the About dialog
 
   SetOverwrite off

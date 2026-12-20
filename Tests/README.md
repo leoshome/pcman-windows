@@ -20,7 +20,7 @@ MSBuild Tests/TerminalBoundaryTests.vcxproj /p:Configuration=Debug /p:Platform=W
 ./Tests/bin/Debug/TerminalBoundaryTests.exe
 ```
 
-`Sgr66Tests` 會讀取同組態 PCMan 的選單資源。`WindowsTerminalRowTests` 需要字碼表目錄參數，例如 `./Tests/bin/Debug/WindowsTerminalRowTests.exe Lite/Release/PCMan`。各模型的規格見[終端機行為](../Docs/Terminal-Model.md)。
+`Sgr66Tests` 會讀取同組態 PCMan 的選單資源。`WindowsTerminalRowTests` 需要字碼表目錄參數，例如 `./Tests/bin/Debug/WindowsTerminalRowTests.exe Lite/Data`。各模型的規格見[終端機行為](../Docs/Terminal-Model.md)。
 
 | PowerShell 入口 | 用途與執行時機 |
 | --- | --- |
@@ -305,7 +305,7 @@ MSBuild Tests/ArticleProgressTests.vcxproj /t:Rebuild /p:Configuration=Release /
 測試正式解析 helper，並擷取正式 `GetArticleProgress`、`IsEndOfArticleReached`、
 `CopyArticle`、`ContinueCopyArticle` 方法。UI、網路、ANSI 文字產生及剪貼簿完成端使用替身。
 日文轉碼回歸另擷取正式 `CopyArticleComplete`、`DecodeText`、`Big52Ucs2`，
-使用隨附的 `Lite/Release/PCMan/B2U` 字碼表驗證完成端輸出的 Unicode；請從專案根目錄執行。
+使用隨附的 `Lite/Data/B2U` 字碼表驗證完成端輸出的 Unicode；請從專案根目錄執行。
 涵蓋「ブルアカMAD音楽祭」、Big5／UAO 與 UTF-8、ANSI 控制碼保留、取消不覆寫，
 以及 ANSI 編輯器仍接收原始位元組。Windows 剪貼簿 API 與編輯器 UI 使用替身，不會更動實際剪貼簿。
 包括無 NUL 輸入、保護記憶體頁邊界、空白／缺少符號／超大數字／非法百分比、

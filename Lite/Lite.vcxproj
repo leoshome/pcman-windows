@@ -615,6 +615,16 @@ popd</Command>
   <Target Name="PCManCheckVcpkg" BeforeTargets="PreBuildEvent;ClCompile" Condition="'$(VcpkgPropsImported)' != 'true'">
     <Error Code="PCMAN001" Text="找不到 vcpkg，無法取得 nlohmann/json。請在 Visual Studio Installer 安裝「vcpkg 套件管理員」(vcpkg package manager)，重新開啟 Visual Studio 後再建置。詳見 Readme.md 的「常見建置錯誤」。" />
   </Target>
+  <!-- Lite\Data holds the files shipped with PCMan.exe. Files that the program or its user may change are
+       copied only when missing, so local settings in the output folder survive a build. -->
+  <Target Name="PCManCopyData" AfterTargets="Build">
+    <ItemGroup>
+      <PCManFixedData Include="Data\**" Exclude="Data\Config\**;Data\Keyboard\**;Data\BBSList;Data\Symbols.txt" />
+      <PCManLocalData Include="Data\**" Exclude="@(PCManFixedData)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PCManFixedData)" DestinationFiles="@(PCManFixedData->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PCManLocalData)" DestinationFiles="$(OutDir)%(RecursiveDir)%(Filename)%(Extension)" Condition="!Exists('$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

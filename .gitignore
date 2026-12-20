@@ -18,8 +18,8 @@
 *.obj.dt.module.json.command
 .vs/
 vcpkg_installed/
-/Lite/Release/PCMan/Config/History
-/Lite/Debug/PCMan/Config/History
+/Lite/Debug/
+/Lite/Release/
 Common.rc.obj.dt.d.json
 Common.rc.obj.dt.module.json
 Common.rc.obj.dt.module.json.command

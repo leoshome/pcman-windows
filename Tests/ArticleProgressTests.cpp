@@ -205,7 +205,7 @@ int main()
     }
     using namespace ArticleProgress;
     // Use the shipped B2U table, not a synthetic replacement mapping.
-    std::ifstream tableFile("Lite/Release/PCMan/B2U", std::ios::binary);
+    std::ifstream tableFile("Lite/Data/B2U", std::ios::binary);
     Check(tableFile.good(), "run from repository root; shipped B2U readable");
     std::vector<unsigned char> table((std::istreambuf_iterator<char>(tableFile)),
         std::istreambuf_iterator<char>());
@@ -213,7 +213,7 @@ int main()
     g_ucs2conv.m_Big52Ucs2_Tab = table.data();
     const CString japanese = "\xc7\xd2\xc7\xe7\xc7\x7c\xc7\xa7MAD\xad\xb5\x92\x62\xb2\xbd";
     const CStringW expectedJapanese = L"ブルアカMAD音楽祭";
-    std::ifstream reverseFile("Lite/Release/PCMan/U2B", std::ios::binary);
+    std::ifstream reverseFile("Lite/Data/U2B", std::ios::binary);
     std::vector<unsigned char> reverse((std::istreambuf_iterator<char>(reverseFile)), std::istreambuf_iterator<char>());
     Check(!reverse.empty(), "shipped reverse UAO table");
     g_ucs2conv.m_Ucs22Big5_Tab = reverse.data();

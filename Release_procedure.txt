@@ -3,8 +3,7 @@ PCMan Lite release procedure
 
 1. Update the version values in Version_Set_Lite.bat.
    The build regenerates Lite/Version.h from this file.
-2. Add the release notes to changelog.txt in both Lite/Release/PCMan and
-   Lite/Debug/PCMan.
+2. Add the release notes to Lite/Data/changelog.txt.
 3. Commit the changes. The zip takes every file except PCMan.exe from the
    current commit, so uncommitted changes are not packed.
 4. Run Package_Release.bat. It builds Release|Win32 and creates
@@ -20,9 +19,9 @@ Requires NSIS (https://nsis.sourceforge.io/).
 2. Download the Visual C++ Redistributable (x86) and save it in the repository
    root as vc_redist.x86.exe:
    https://go.microsoft.com/fwlink/?LinkId=746571
-3. Make sure the files under Lite/Release/PCMan are unmodified. Unlike the zip,
-   the installer packs them from the working folder, so local changes to
-   Config.ini, FUS or the toolbar images would be included.
+3. Make sure the files under Lite/Data are unmodified. Unlike the zip, the
+   installer packs them from the working folder, so uncommitted changes would
+   be included.
 4. Create the Release folder in the repository root if it does not exist.
 5. Compile the installer. The output is Release/PCMan.exe.
    "C:\Program Files (x86)\NSIS\makensis.exe" Installer.nsi

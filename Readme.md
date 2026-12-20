@@ -6,10 +6,10 @@ PCMan
 除 Lite 目錄下的 Rijndael.cpp 和 Rijndael.h 為 George Anescu 撰寫，
 不是使用 GPL 授權以外，其餘程式碼皆是使用 GPL 授權。
 
-因為授權問題，本專案無法包含圖形檔，各種圖示暫時以單色的 bmp 取代，
-請下載舊版 PCMan 的 zip 檔，從中取出各 bmp 圖檔，並放到正確位置。
-也可以下載 [NonFree.zip](https://github.com/pcman-bbs/pcman-windows/releases/download/9.4.2/NonFree.zip)，
+因為授權問題，本專案無法包含舊版 PCMan 的圖示，`Lite\Data\Config` 內的是替代圖示。
+若要在自己的電腦使用舊版圖示，可從舊版 PCMan 的 zip 檔取出各 bmp 圖檔，或下載 [NonFree.zip](https://github.com/pcman-bbs/pcman-windows/releases/download/9.4.2/NonFree.zip)，
 將其中 `NonFree\Lite` 的檔案複製到 `Lite\Debug\PCMan\Config` 與 `Lite\Release\PCMan\Config`。
+這兩個資料夾不納入版控；請勿將舊版圖示放進 `Lite\Data` 或提交。
 
 首次釋出時間 2007.01.01
 
@@ -24,6 +24,10 @@ PCMan
 
 首次建置時，vcpkg 會自動下載及編譯相依套件，需要能連線到 GitHub，
 並比平常多花一些時間。套件版本固定在 `vcpkg.json`。
+
+隨程式發布的字碼表、changelog 與預設設定放在 `Lite\Data`，建置時會複製到
+`Lite\Debug\PCMan` 或 `Lite\Release\PCMan`。程式會改寫的檔案 (`Config`、`Keyboard`、
+`BBSList`、`Symbols.txt`) 只在不存在時複製；要恢復預設值，請刪除輸出資料夾內的檔案後重建專案。
 
 手動安裝時，請選擇「使用 C++ 的桌面開發」工作負載，並在「個別元件」確認下列項目。
 「最新」版的 MSVC 與 MFC 不能取代 v143 的版本：
