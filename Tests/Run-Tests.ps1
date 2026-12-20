@@ -22,8 +22,10 @@ try {
         & (Join-Path $PSScriptRoot "bin\$Configuration\$name.exe") @arguments
         if ($LASTEXITCODE) { $failed += "$name (結束碼 $LASTEXITCODE)" }
     }
-    Write-Host '== Test-ColorClipboard'
-    try { & (Join-Path $PSScriptRoot 'Test-ColorClipboard.ps1') } catch { $failed += "Test-ColorClipboard ($_)" }
+    foreach ($name in 'Test-ColorClipboard', 'Test-TerminalBoundaryFixture', 'Test-Sgr66Fixture') {
+        Write-Host "== $name"
+        try { & (Join-Path $PSScriptRoot "$name.ps1") } catch { $failed += "$name ($_)" }
+    }
 }
 finally { Pop-Location }
 
