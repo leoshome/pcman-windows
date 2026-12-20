@@ -9,7 +9,8 @@ $parts = @()
 foreach ($bounds in @(
     @('inline void CTelnetConn::OnIAC()', 'class CDownloadArticleDlg'),
     @('inline void CTelnetConn::ProcessData(int len)', 'void CTelnetConn::LocalEcho'),
-    @('int CTelnetConn::Send(const void *lpBuf, int nBufLen)', 'const char* memstr')
+    @('int CTelnetConn::Send(const void *lpBuf, int nBufLen)', 'const char* memstr'),
+    @('const char* memstr', 'void CTelnetConn::CreateBuffer()')
 )) {
     $start = $source.IndexOf($bounds[0], [StringComparison]::Ordinal)
     if ($start -lt 0) { throw "Source method missing: $($bounds[0])" }

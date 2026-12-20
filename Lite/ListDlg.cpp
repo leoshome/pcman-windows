@@ -13,8 +13,6 @@
 #include "GeneralPage.h"
 #include "ConnectPage.h"
 
-#include <wininet.h>
-
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #undef THIS_FILE
@@ -56,7 +54,6 @@ BEGIN_MESSAGE_MAP(CListDlg, CDialog)
 	ON_COMMAND(ID_SITES_DEL, OnDelSite)
 	ON_COMMAND(ID_SITES_EDIT, OnEditSite)
 	ON_NOTIFY(NM_RCLICK, IDC_SITES, OnRclickSites)
-	ON_COMMAND(ID_SITES_UPDATE, OnUpdateSitesList)
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
@@ -132,8 +129,7 @@ static DLGLAYOUT CListDlg_layout[] =
 	{IDC_PASTE, DLA_RIGHT | DLA_TOP},
 	{IDC_CONNECT, DLA_RIGHT | DLA_BOTTOM},
 	{IDCANCEL, DLA_RIGHT | DLA_BOTTOM},
-	{IDC_STATIC2, DLA_TOP | DLA_RIGHT},
-	{ID_SITES_UPDATE, DLA_RIGHT | DLA_TOP}
+	{IDC_STATIC2, DLA_TOP | DLA_RIGHT}
 };
 
 extern CFont fnt;
@@ -596,88 +592,3 @@ void CListDlg::OnRclickSites(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 	*pResult = 0;
 }
-
-/*
-class CDownloadingDlg : CDialog
-{
-public:
-	CDownloadingDlg(HINTERNET& ifile)
-		: CDialog(IDD_DOWNLOADING), file(ifile)
-	{
-	}
-
-	BOOL OnInitDialog()
-	{
-		CDialog::OnInitDialog();
-		return TRUE;
-	}
-
-	void OnCancel()
-	{
-		InternetCloseHandle( file );
-	}
-protected:
-	HINTERNET& file;
-
-	DECLARE_MESSAGE_MAP()
-};
-BEGIN_MESSAGE_MAP(CDownloadingDlg, CDialog)
-END_MESSAGE_MAP()
-*/
-
-bool DownLoadURL(LPCTSTR url, LPCTSTR out_path, bool show_ui = false)
-{
-	HINTERNET inet = InternetOpen("PCMan", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
-	if (!inet)
-		return false;
-
-	DWORD retry = 2;
-	InternetSetOption(inet, INTERNET_OPTION_CONNECT_RETRIES, &retry, sizeof(retry));
-
-	bool ret = false;
-
-	HINTERNET ifile = InternetOpenUrl(inet, url, NULL, 0, INTERNET_FLAG_NO_CACHE_WRITE, 0);
-	if (ifile)
-	{
-		CFile ofile;
-		if (ofile.Open(out_path, CFile::modeCreate | CFile::modeWrite))
-		{
-			char buf[4096];
-			DWORD len = 0;
-			while (InternetReadFile(ifile, buf, sizeof(buf), &len) && len > 0)
-			{
-				ofile.Write(buf, len);
-			}
-			ret = true;
-		}
-		InternetCloseHandle(ifile);
-	}
-	InternetCloseHandle(inet);
-	return ret;
-}
-
-void CListDlg::OnUpdateSitesList()
-{
-	// URLDownloadToFile is not support before Windows xp/2000.
-	CString tmp;
-	GetTempPath(_MAX_PATH, tmp.GetBuffer(_MAX_PATH));
-	tmp.ReleaseBuffer();
-	tmp += BBS_LIST_FILENAME;
-	tmp += ".tmp";
-	if (DownLoadURL(SITESLIST_UPDATE_URL, tmp, true))
-	{
-		CString path = ::AppPath + BBS_LIST_FILENAME;
-		DeleteFile(path);
-		MoveFile(tmp, path);
-		sites.DeleteItem(sites.bbsfavorite, false);
-		sites.DeleteItem(sites.bbslist, false);
-		sites.DeleteItem(sites.home, false);
-		LoadSites();
-		AfxMessageBox(LoadString(IDS_SITELIST_UPDATE_SUCCESS), MB_ICONINFORMATION);
-	}
-	else
-	{
-		AfxMessageBox(LoadString(IDS_SITELIST_UPDATE_FAIL), MB_ICONINFORMATION);
-	}
-}
-

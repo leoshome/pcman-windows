@@ -112,20 +112,21 @@ Section SEC01
   
   SetOverwrite on
   ;SetOverwrite ifnewer
-  File /r /x "Symbols.txt" /x "Config" /x "*.svn" /x "Portable" "${SRC_DIR}\*.*"
+; PCMan.exe cannot write to Program Files, so install the default files directly
+  File /r /x "Defaults" /x "*.svn" /x "Portable" "${SRC_DIR}\*.*"
   File "${EXE_PATH}"
   File "OpenSourceLicenses.txt"  ; Shown in the About dialog
 
   SetOverwrite off
-  File "${SRC_DIR}\Symbols.txt"
+  File /r /x "Config" "${SRC_DIR}\Defaults\*.*"
 
   SetOutPath "$INSTDIR\Config"
-  File "${SRC_DIR}\Config\Config.ini"
-  File "${SRC_DIR}\Config\BBSFavorites"
-  File "${SRC_DIR}\Config\FUS"
+  File "${SRC_DIR}\Defaults\Config\Config.ini"
+  File "${SRC_DIR}\Defaults\Config\BBSFavorites"
+  File "${SRC_DIR}\Defaults\Config\FUS"
 
   SetOverwrite on
-  File "${SRC_DIR}\Config\*.bmp"
+  File "${SRC_DIR}\Defaults\Config\*.bmp"
 
   SetShellVarContext all    ; Install for all users
 

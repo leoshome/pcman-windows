@@ -25,6 +25,34 @@ struct FakeTransport
 	}
 };
 
+// Trigger replies contain no escapes or key remapping in these tests.
+static CString UnescapeControlChars(LPCTSTR text) { return text; }
+struct FakeKeyMap { const char* FindKey(UINT, UINT) { return "\r"; } };
+struct CTriggerItem
+{
+	CString msg, respond;
+	WORD first = 0, count = 0;
+	CTriggerItem* pnext = nullptr;
+};
+struct FakeTriggerList
+{
+	CTriggerItem* pfirst = nullptr;
+	CTriggerItem* plast = nullptr;
+	int count = 0;
+	~FakeTriggerList() { while (pfirst) { auto next = pfirst->pnext; delete pfirst; pfirst = next; } }
+	void Add(const char* msg, const char* respond, WORD limit, WORD first = 0)
+	{
+		auto item = new CTriggerItem;
+		item->msg = msg;
+		item->respond = CString("-") + respond;
+		item->count = limit;
+		item->first = first;
+		if (plast) plast->pnext = item; else pfirst = item;
+		plast = item;
+		++count;
+	}
+};
+
 // Minimal UI-free host for methods extracted from TelnetConn.cpp at build
 // time. OnIAC, ProcessData and Send are NOT copies maintained by this test.
 class CTelnetConn
@@ -37,7 +65,11 @@ public:
 	char* pansi_param = ansi_param;
 	unsigned long idle_time = 0;
 	bool is_ansi_editor = false;
-	struct Settings { CString termtype = "VT100"; } site_settings;
+	struct Settings { CString termtype = "VT100"; FakeTriggerList triggers; } site_settings;
+	FakeKeyMap* key_map = nullptr;
+	std::string macros;
+	void SendMacroString(CString reply) { macros += reply; }
+	void CheckStrTrigger();
 	std::shared_ptr<FakeTransport> conn_io = std::make_shared<FakeTransport>();
 	std::string text;
 	std::vector<std::string> csi;
@@ -78,6 +110,54 @@ public:
 
 #include "ProductionTelnetMethods.inc"
 
+static std::string Trigger(CTelnetConn& conn, const std::string& data)
+{
+	memcpy(conn.buffer, data.data(), data.size());
+	conn.last_byte = conn.buffer + data.size();
+	conn.macros.clear();
+	conn.CheckStrTrigger();
+	return conn.macros;
+}
+
+static void TestTriggers()
+{
+	const char text[] = "xxabc";
+	Check(memstr(text, text + 5, "abc") == text + 2, "match at the end of the data");
+	Check(memstr(text, text + 4, "abc") == nullptr, "match cut off by the end of the data");
+	Check(memstr(text + 2, text + 5, "abc") == text + 2, "key as long as the data");
+	Check(memstr(text, text + 5, "") == nullptr, "empty key");
+	Check(memstr(text, text, "abc") == nullptr, "empty data");
+	// A key longer than the address of the data makes end - keylen wrap
+	// around, so the old pointer arithmetic searched far outside the buffer.
+	const auto low = reinterpret_cast<const char*>(static_cast<uintptr_t>(2));
+	Check(memstr(low, low + 1, "abcdefgh") == nullptr, "key longer than the data");
+
+	for (int limited = 0; limited < 3; ++limited)
+	{
+		CTelnetConn conn;
+		auto& list = conn.site_settings.triggers;
+		const char* keys[] = { "id:", "pw:", "any" };
+		const char* replies[] = { "A", "B", "C" };
+		for (int i = 0; i < 3; ++i) list.Add(keys[i], replies[i], i == limited ? 1 : 0);
+		Check(Trigger(conn, "id: pw: any") == "ABC", "removing a used-up trigger keeps the rest of the list");
+		std::string rest = "ABC";
+		rest.erase(limited, 1);
+		Check(list.count == 2 && Trigger(conn, "id: pw: any") == rest, "only the used-up trigger is removed");
+		list.Add("new", "D", 0);
+		Check(Trigger(conn, "new") == "D", "list tail stays valid after removal");
+	}
+
+	CTelnetConn conn;
+	auto& list = conn.site_settings.triggers;
+	list.Add("a", "1", 1);
+	list.Add("a", "2", 1);
+	list.Add("a", "3", 1, 2);
+	Check(Trigger(conn, "a") == "12" && list.count == 1, "consecutive removals; delayed trigger waits");
+	Check(Trigger(conn, "b").empty(), "no match, no reply");
+	Check(Trigger(conn, "a") == "3" && list.count == 0 && !list.pfirst && !list.plast, "last removal empties the list");
+	Check(Trigger(conn, "a").empty(), "empty list");
+}
+
 static std::string Bytes(std::initializer_list<unsigned char> bytes)
 {
 	return std::string(reinterpret_cast<const char*>(bytes.begin()), bytes.size());
@@ -85,6 +165,7 @@ static std::string Bytes(std::initializer_list<unsigned char> bytes)
 
 int main()
 {
+	TestTriggers();
 	for (const char* host : { "ptt.cc", "ptt2.cc", "ws.ptt.cc", "ws.ptt2.cc", "PTT.CC", "ws.ptt.cc." })
 	{
 		Check(KeepAlive::UseTimingMark(KeepAlive::Auto, host), "PTT migration via auto");

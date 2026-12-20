@@ -6,12 +6,21 @@ PCMan
 除 Lite 目錄下的 Rijndael.cpp 和 Rijndael.h 為 George Anescu 撰寫，
 不是使用 GPL 授權以外，其餘程式碼皆是使用 GPL 授權。
 
-因為授權問題，本專案無法包含舊版 PCMan 的圖示，`Lite\Data\Config` 內的是替代圖示。
+因為授權問題，本專案無法包含舊版 PCMan 的圖示，`Lite\Data\Defaults\Config` 內的是替代圖示。
 若要在自己的電腦使用舊版圖示，可從舊版 PCMan 的 zip 檔取出各 bmp 圖檔，或下載 [NonFree.zip](https://github.com/pcman-bbs/pcman-windows/releases/download/9.4.2/NonFree.zip)，
 將其中 `NonFree\Lite` 的檔案複製到 `Lite\Debug\PCMan\Config` 與 `Lite\Release\PCMan\Config`。
 這兩個資料夾不納入版控；請勿將舊版圖示放進 `Lite\Data` 或提交。
 
 首次釋出時間 2007.01.01
+
+更新免安裝版
+---
+
+1. 關閉所有 PCMan。
+2. 將新版 zip 解壓縮到原本的 PCMan 資料夾，並選擇取代檔案。
+
+設定、我的最愛、常用字串、站台清單、鍵盤對應與特殊符號都會保留。請不要先刪除舊資料夾。
+新版的預設內容不會套用到已有的檔案，需要時可從 `Defaults` 資料夾複製。
 
 使用 Visual Studio 2026 建置
 ---
@@ -26,8 +35,9 @@ PCMan
 並比平常多花一些時間。套件版本固定在 `vcpkg.json`。
 
 隨程式發布的字碼表、changelog 與預設設定放在 `Lite\Data`，建置時會複製到
-`Lite\Debug\PCMan` 或 `Lite\Release\PCMan`。程式會改寫的檔案 (`Config`、`Keyboard`、
-`BBSList`、`Symbols.txt`) 只在不存在時複製；要恢復預設值，請刪除輸出資料夾內的檔案後重建專案。
+`Lite\Debug\PCMan` 或 `Lite\Release\PCMan`。使用者或程式會改寫的檔案 (`Config`、`Keyboard`、
+`BBSList`、`Symbols.txt`) 放在 `Lite\Data\Defaults`，PCMan 啟動時只複製不存在的檔案；
+要恢復預設值，請關閉 PCMan、刪除該檔案後重新啟動。
 
 手動安裝時，請選擇「使用 C++ 的桌面開發」工作負載，並在「個別元件」確認下列項目。
 「最新」版的 MSVC 與 MFC 不能取代 v143 的版本：

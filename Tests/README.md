@@ -10,7 +10,7 @@
 | WindowsTerminalRowTests | 使用正式 Windows 碼頁與 UAO 表驗證列投影 |
 | TerminalBoundaryTests、SynchronizedOutputTests | 正式收字與游標、折行、編碼切換；同步快照與可讀時機 |
 | Sgr66Tests、ArticleProgressTests | ANSI 色彩與選單資源；文章進度、跨頁與文字匯出 |
-| KeepAliveTests | Keep-Alive 協商、計時與設定相容性 |
+| KeepAliveTests | Keep-Alive 協商、計時與設定相容性；自動回覆觸發器的比對與次數移除 |
 
 在 Visual Studio Developer PowerShell 建置同組態主程式後，再建置與執行對應測試。例如：
 
@@ -187,6 +187,14 @@ powershell -NoProfile -File Tests/Start-Sgr66Fixture.ps1
 | D：以未使用的 SGR 66 狀態斷線 | 重新執行並連線後，標題為正常顏色 |
 
 若要測試「從檔案貼上」，重跑腳本並在 C 改用該功能選取 `LegacySplitPicture.ans`。
+
+UTF-8 連線畫面：執行下列指令，編碼選 UTF-8，連線到 `telnet://127.0.0.1:22367`。畫面上每列都附有預期的顏色，按 Enter 可重畫。
+
+```powershell
+powershell -NoProfile -File Tests/Start-Sgr66Utf8Fixture.ps1
+```
+
+要比較兩個版本，可加上 `-Launch 舊版\PCMan.exe,新版\PCMan.exe`，腳本會依序啟動並在畫面標示資料夾名稱。兩份程式的 `Config.ini` 都要設 `multiple_instance=1` 與 `saved_charset=5`。
 
 ### 折行與捲動區
 

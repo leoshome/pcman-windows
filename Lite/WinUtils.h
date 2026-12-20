@@ -4,6 +4,4 @@
 
 BOOL RegWndClass(LPSTR name, WNDPROC proc, HBRUSH bgcolor = NULL, HICON icon = NULL, HCURSOR cursor = NULL, DWORD style = CS_HREDRAW | CS_VREDRAW);
 
-inline BOOL IsWinNT(){ return (GetVersion() < 0x80000000);}
-
 #endif

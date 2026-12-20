@@ -139,7 +139,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_FONT_BTN, OnFont)
 	ON_COMMAND(ID_BBS_FONT, OnBBSFont)
 	ON_COMMAND(ID_PASTE, OnPaste)
-	ON_COMMAND(ID_PASTETINYURL, OnPasteTinyUrl)
 	ON_COMMAND(ID_SELECTALL, OnSelAll)
 	ON_COMMAND(ID_FILE_EXIT, OnExit)
 	ON_COMMAND(IDM_HELP, OnHelp)
@@ -159,7 +158,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(ID_PLAY_ANSIMOVIE, OnUpdateIsBBSSite)
 	ON_UPDATE_COMMAND_UI(ID_PASTE, OnUpdatePaste)
 	ON_UPDATE_COMMAND_UI(ID_PASTEFILE, OnUpdatePaste)
-	ON_UPDATE_COMMAND_UI(ID_PASTETINYURL, OnUpdatePaste)
 	ON_UPDATE_COMMAND_UI(ID_ANSICOPY, OnUpdateIsSel)
 	ON_UPDATE_COMMAND_UI(ID_ADDTOHOME, OnUpdateIsConn)
 	ON_UPDATE_COMMAND_UI(IDC_ANSIBAR_SEND, OnUpdateIsConnnected)	//used by ansi bar
@@ -2240,16 +2238,16 @@ void CMainFrame::OnAddToHome()
 	DWORD len = 0;
 	if (file.Open(ConfigPath + HOMEPAGE_FILENAME, CFile::modeRead))
 	{
-		len = file.GetLength();
+		len = static_cast<DWORD>(file.GetLength());
 		data = new char[len+2];
 		file.Read(data, len);
+		data[len] = 0;
 		file.Abort();
 		if (strstr(data, txt))
 		{
 			delete []data;
 			return;
 		}
-		data[len] = 0;
 	}
 
 	if (file.Open(ConfigPath + HOMEPAGE_FILENAME, CFile::modeCreate | CFile::modeWrite))
@@ -2306,47 +2304,6 @@ void CMainFrame::OnCopy()
 void CMainFrame::OnFont()
 {
 	OnBBSFont();
-}
-
-bool DownLoadURL(LPCTSTR url, LPCTSTR out_path, bool show_ui = false);
-
-void CMainFrame::OnPasteTinyUrl()
-{
-	CString url = TINY_URL;
-	CString text;
-	if (!CClipboard::GetText(text)) //第一次從剪貼簿取字串 (ansi字串)
-		return;
-	url += text;
-
-	if (!DownLoadURL(url, ::AppPath + TINYURL_TEMP_FILENAME))
-		return;
-
-	CFile f;
-	char* str = new char[8192];
-	char* found = NULL;
-	if (f.Open(::AppPath + TINYURL_TEMP_FILENAME, CFile::modeRead))
-	{
-		CArchive* ar;
-		ar = new CArchive(&f, CArchive::load);
-		ar->Read(str, 8192);
-		if (found = strstri(str, "Open in new window"))
-		{
-			char* s = str;
-			char* t = NULL;
-			if ((s = strstri(found - 150, "http")) && (t = strnstri(s, "</b>", 40)))
-			{
-				char* tinyurl = new char[t-s+1];
-				strncpy(tinyurl, s, t - s);
-				*(tinyurl + (t - s)) = '\0';
-				view.telnet->SendString(tinyurl);
-				delete []tinyurl;
-			}
-		}
-		ar->Close();
-		f.Close();
-		unlink(::AppPath + TINYURL_TEMP_FILENAME);
-	}
-	delete []str;
 }
 
 void CMainFrame::OnCopyPaste()
@@ -2508,7 +2465,7 @@ void CMainFrame::OpenLastSession()
 	CFile logf;
 	if (logf.Open(ConfigPath + SESSION_FILENAME, CFile::modeRead))
 	{
-		DWORD len = logf.GetLength();
+		DWORD len = static_cast<DWORD>(logf.GetLength());
 		char* buf = new char[len + 1];
 		logf.Read(buf, len);
 		buf[len] = '\0';
@@ -2638,7 +2595,7 @@ void CMainFrame::OnAnsiOutputFormatHelp()
 		L"這是全域設定，適用於所有 BBS 連線與 ANSI 編輯器分頁的彩色複製、彩色文章下載、彩色貼上及 ANSI 存檔。\r\n"
 		L"不影響接收畫面或純文字複製／貼上；選擇傳統輸出仍可接收 SGR 66 雙色字。\r\n\r\n"
 		L"自動（預設）：PTT／PTT2 及其子網域、本機 ANSI 編輯器使用 SGR 66；其他 BBS 使用傳統格式。\r\n\r\n"
-		L"傳統 Big5 格式：匯出使用舊式半字色碼；貼上不將舊式半字色碼轉為 SGR 66，也不把既有 SGR 66 轉回舊格式。\r\n\r\n"
+		L"傳統 Big5 格式：匯出使用舊式半字色碼；貼上不將舊式半字色碼轉為 SGR 66，也不把既有 SGR 66 轉回舊格式。UTF-8 沒有對應的舊式寫法，雙色字只輸出左半顏色。\r\n\r\n"
 		L"SGR 66 相容格式：彩色輸出採用 SGR 66 處理，Big5 彩色貼上會轉換舊式半字色碼；請確認目標站台支援。\r\n\r\n"
 		L"新輸出處理僅適用於 Big5／UAO 與 UTF-8，其他編碼維持傳統方式。此設定不轉換文字編碼，來源與目前分頁的編碼需一致。",
 		L"彩色內容輸出格式（全域）說明", MB_OK | MB_ICONINFORMATION);

@@ -26,6 +26,7 @@ namespace Sgr66
     public:
         void Capture(unsigned char attr) { left = attr; pending = true; }
         void Reset() { pending = false; }
+        bool Pending() const { return pending; }
         unsigned char Take(unsigned char current)
         {
             const unsigned char result = pending ? left : current;
@@ -92,7 +93,8 @@ namespace Sgr66
         {
             const int size = static_cast<int>(CharacterLength(text + i, end - i, cp));
             const unsigned char left = attrs[i];
-            const unsigned char right = cp == 950 && size == 2 ? attrs[i + 1] : left;
+            // UTF-8 callers give a single-color character one attribute throughout.
+            const unsigned char right = attrs[i + size - 1];
             if (left != right)
             {
                 result += "\x1b[" + Parameters(left) + ";66;" + Parameters(right) + "m";

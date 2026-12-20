@@ -785,6 +785,7 @@ void CTelnetConn::OnText(bool fromNetwork)
 				}
 			default:	//normal plain text
 				{
+				const bool dual = sgr66_attribute.Pending();
 				const BYTE text_attr = sgr66_attribute.Take(cur_attr);
 				if (cursor_pos.y > last_line || cursor_pos.y < first_line)
 					break;
@@ -795,7 +796,7 @@ void CTelnetConn::OnText(bool fromNetwork)
 				{
 					const bool hadPrefix = utf8_decoder.Pending();
 					bool emitted = false;
-					const bool accepted = utf8_decoder.TryFeed(byte, {text_attr, 0}, [&](const auto& batch) {
+					const bool accepted = utf8_decoder.TryFeed(byte, {text_attr, 0, dual}, [&](const auto& batch) {
 						emitted = true;
 						WriteUtf8Glyph(batch.glyphs[0], hadPrefix ? utf8_prefix_link : osc_links.ActiveTarget(),
 							batch.count == 2 ? &batch.glyphs[1] : nullptr);
@@ -1303,7 +1304,7 @@ int CTelnetConn::Send(const void *lpBuf, int nBufLen)
 const char* memstr(const char *src, const char *end, const char *key)
 {
 	int keylen = strlen(key);
-	if (!keylen)
+	if (!keylen || end - src < keylen)	//資料比關鍵字短時，end - keylen 會超出緩衝區
 		return NULL;
 
 	end -= keylen;
@@ -1326,6 +1327,7 @@ void CTelnetConn::CheckStrTrigger()
 			CTriggerItem* pprev = NULL;
 			while (item)
 			{
+				CTriggerItem* pnext = item->pnext;	//item可能被刪除，先記住下一項
 //				if( strstr(screen[i],(LPSTR)(LPCTSTR)item->msg) )
 				if (memstr((char*)buffer, (char*)last_byte , (LPSTR)(LPCTSTR)item->msg))
 				{
@@ -1346,20 +1348,21 @@ void CTelnetConn::CheckStrTrigger()
 							if (item->count == 0)	//如果次數到了，就不再觸發，並且移除此觸發項目
 							{
 								if (pprev)	//如果有前一項
-									pprev->pnext = item->pnext;
+									pprev->pnext = pnext;
 								else	//如果沒有前一項，表示是第一項
-									site_settings.triggers.pfirst = item->pnext;
+									site_settings.triggers.pfirst = pnext;
 								if (item == site_settings.triggers.plast)	//如果是刪除最後一項
 									site_settings.triggers.plast = pprev;
 								delete item;
 								site_settings.triggers.count--;
-								item = pprev;
+								item = NULL;
 							}
 						}
 					}
 				}
-				pprev = item;	//紀錄前一個，以用於刪除項目時
-				item = item ? item->pnext : NULL;	//next item
+				if (item)
+					pprev = item;	//紀錄前一個，以用於刪除項目時
+				item = pnext;	//next item
 			}
 		}
 	}
@@ -1963,9 +1966,8 @@ inline void CTelnetConn::SetCurrentAttributes(USHORT clr)
 {
 	if (clr == 66)
 	{
-		// Big5 rows already store an attribute per half. UTF-8 presentation
-		// keeps its existing single-color fallback instead of coloring bytes.
-		if (view->GetCodePage() == 950) sgr66_attribute.Capture(cur_attr);
+		const UINT cp = view->GetCodePage();
+		if (cp == 950 || cp == CP_UTF8) sgr66_attribute.Capture(cur_attr);
 		return;
 	}
 	if (clr < 48)
@@ -2445,7 +2447,7 @@ void CTelnetConn::Delete(int num)
 		num = site_settings.cols_per_page - cursor_pos.x;
 
 	int len = site_settings.cols_per_page - (cursor_pos.x + num);
-	strncpy(curstr + cursor_pos.x , curstr + cursor_pos.x + num , len);
+	memmove(curstr + cursor_pos.x, curstr + cursor_pos.x + num, len);	//來源與目的重疊
 	osc_links.Copy(curstr, cursor_pos.x, curstr, cursor_pos.x + num, len, site_settings.cols_per_page);
 	osc_links.Erase(curstr, cursor_pos.x + len, num);
 	memmove(GetLineAttr(curstr) + cursor_pos.x,
@@ -2570,13 +2572,17 @@ CString CTelnetConn::GetUtf8Range(long line, int begin, int finish, bool withCol
 	std::string bytes = row.RawText(begin, finish);
 	if (withColor)
 	{
+		const bool sgr66 = UseSgr66();	//傳統格式無法表示UTF-8雙色字，只輸出左半顏色
 		std::vector<BYTE> attributes;
 		for (int x = begin; x < finish; ++x)
 		{
 			const auto& cell = row.At(x);
 			if (cell.continuation || x + static_cast<int>(cell.width) > finish) continue;
 			const auto range = row.Source(x);
-			attributes.insert(attributes.end(), (std::max)(size_t(1), range.end - range.begin), cell.style.attribute);
+			const size_t size = (std::max)(size_t(1), range.end - range.begin);
+			attributes.push_back(cell.style.attribute);
+			attributes.insert(attributes.end(), size - 1,
+				sgr66 && cell.width == 2 ? row.At(x + 1).style.attribute : cell.style.attribute);
 		}
 		const int size = static_cast<int>(bytes.size());
 		bytes = size ? Sgr66::EncodeRange(bytes.data(), attributes.data(), size, 0, size, CP_UTF8) : "\x1b[m";

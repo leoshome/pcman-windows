@@ -95,6 +95,7 @@ public:
     bool is_ansi_editor = false;
     TerminalCells::EncodedRowStorage encoded_rows{4,1024};
     TerminalCells::EncodedRow ReadUtf8Source(const char* row) { return encoded_rows.At(row); }
+    bool UseSgr66() const { return true; }
     CString GetUtf8Range(long, int, int, bool);
     CString GetArticleLine(long, bool);
     void CopyArticleComplete(bool = false)
