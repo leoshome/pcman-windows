@@ -112,6 +112,7 @@ Section SEC01
   SetOverwrite on
   ;SetOverwrite ifnewer
   File /r /x "Symbols.txt" /x "Config" /x "*.svn" /x "Portable" "${SRC_DIR}\*.*"
+  File "OpenSourceLicenses.txt"  ; Shown in the About dialog
 
   SetOverwrite off
   File "${SRC_DIR}\Symbols.txt"
@@ -198,6 +199,7 @@ Section Uninstall
   Delete "$INSTDIR\B2U"
   Delete "$INSTDIR\U2B"
   Delete "$INSTDIR\Story.txt"
+  Delete "$INSTDIR\OpenSourceLicenses.txt"
   Delete "$INSTDIR\BBSList"
   Delete "$INSTDIR\${PRODUCT_NAME}.url"
   Delete "$INSTDIR\Symbols.exe"

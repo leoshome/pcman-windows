@@ -8,6 +8,8 @@ PCMan
 
 因為授權問題，本專案無法包含圖形檔，各種圖示暫時以單色的 bmp 取代，
 請下載舊版 PCMan 的 zip 檔，從中取出各 bmp 圖檔，並放到正確位置。
+也可以下載 [NonFree.zip](https://github.com/pcman-bbs/pcman-windows/releases/download/9.4.2/NonFree.zip)，
+將其中 `NonFree\Lite` 的檔案複製到 `Lite\Debug\PCMan\Config` 與 `Lite\Release\PCMan\Config`。
 
 首次釋出時間 2007.01.01
 
@@ -37,3 +39,15 @@ msbuild PCMan.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=Win32
 WebSocket 連線使用 Windows 內建的 WinHTTP，不需要額外部署 WebSocket、OpenSSL
 或其他 TLS 程式庫；WSS 連線需要 Windows 8 以上。快捷鍵 JSON 讀寫使用
 `nlohmann/json`，由 vcpkg manifest 自動還原。
+
+執行需求
+---
+
+執行 PCMan 需要
+[Microsoft Visual C++ 2015-2022 Redistributable (x86)](https://go.microsoft.com/fwlink/?LinkId=746571)。
+
+打包與發布
+---
+
+執行 `Package_Release.bat` 會建置 Release 版並產生 `dist\PCMan.<版本日期>.zip`。
+完整發布步驟見 [Release_procedure.txt](Release_procedure.txt)。
