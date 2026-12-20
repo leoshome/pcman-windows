@@ -68,7 +68,6 @@
 #define ID_NEW_WWW2                     111
 #define IDC_CUT                         111
 #define IDC_SAVE                        112
-#define ID_SITES_UPDATE                 112
 #define IDC_CANCEL                      113
 #define IDC_WWWBAR                      116
 #define IDC_TOOLBAR                     117
@@ -465,7 +464,6 @@
 #define ID_AUTODBCS_DEL                 32873
 #define ID_CURCON_SETTINGS              32874
 #define ID_EDIT_COPYURL                 32876
-#define ID_UPDATE_BBSLIST               32884
 #define ID_CUSTOMIZE_MAINTB             32886
 #define ID_BACKUP_CONFIG                32887
 #define ID_EDIT_OPENURL                 32888
@@ -501,7 +499,6 @@
 #define IDS_SEARCH_BAR_TITLE            32922
 #define ID_SWITCH_BACK                  32923
 #define ID_SEARCHBAR_FOCUS              32924
-#define ID_PASTETINYURL                 32926
 #define ID_SEARCHBAR                    32927
 #define ID_COPYARTICLE                  32928
 #define ID_PLAY_ANSIMOVIE               32929
@@ -603,8 +600,6 @@
 #define IDS_ABOUT_INFO                  33021
 #define IDS_TEST                        33021
 #define IDS_WAV_FILTER                  33022
-#define IDS_SITELIST_UPDATE_SUCCESS     33023
-#define IDS_SITELIST_UPDATE_FAIL        33024
 #define ID_SET_CHARSET_DEFAULT          33025
 #define IDS_WEB_SEARCH                  33025
 #define ID_SET_CHARSET_CP950            33026

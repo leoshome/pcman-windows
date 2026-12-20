@@ -100,7 +100,6 @@ BEGIN_MESSAGE_MAP(CTermView, CWnd)
 	ON_WM_MOUSEWHEEL()
 	ON_COMMAND(ID_SMOOTH_DRAW, OnSmoothDraw)
 	ON_COMMAND(ID_CURCON_SETTINGS, OnCurConSettings)
-	ON_COMMAND(ID_UPDATE_BBSLIST, OnUpdateBBSList)
 	ON_COMMAND(ID_DISCONNECT, OnDisConnect)
 	ON_COMMAND(ID_ANSICOPY, OnAnsiCopy)
 	ON_COMMAND(ID_ANSIEDITOR, OnAnsiEditor)
@@ -2966,11 +2965,6 @@ void CTermView::OnEditOpenURL(UINT id)
 		return;
 	}
 	AppConfig.hyper_links.OpenURL(url);
-}
-
-void CTermView::OnUpdateBBSList()
-{
-	ShellExecute(AfxGetMainWnd()->m_hWnd, "open", AppPath + "UBL.exe", AppPath + "sites.dat", AppPath, SW_SHOW);
 }
 
 
