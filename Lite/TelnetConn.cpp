@@ -1303,7 +1303,7 @@ int CTelnetConn::Send(const void *lpBuf, int nBufLen)
 const char* memstr(const char *src, const char *end, const char *key)
 {
 	int keylen = strlen(key);
-	if (!keylen)
+	if (!keylen || end - src < keylen)	//資料比關鍵字短時，end - keylen 會超出緩衝區
 		return NULL;
 
 	end -= keylen;
@@ -1326,6 +1326,7 @@ void CTelnetConn::CheckStrTrigger()
 			CTriggerItem* pprev = NULL;
 			while (item)
 			{
+				CTriggerItem* pnext = item->pnext;	//item可能被刪除，先記住下一項
 //				if( strstr(screen[i],(LPSTR)(LPCTSTR)item->msg) )
 				if (memstr((char*)buffer, (char*)last_byte , (LPSTR)(LPCTSTR)item->msg))
 				{
@@ -1346,20 +1347,21 @@ void CTelnetConn::CheckStrTrigger()
 							if (item->count == 0)	//如果次數到了，就不再觸發，並且移除此觸發項目
 							{
 								if (pprev)	//如果有前一項
-									pprev->pnext = item->pnext;
+									pprev->pnext = pnext;
 								else	//如果沒有前一項，表示是第一項
-									site_settings.triggers.pfirst = item->pnext;
+									site_settings.triggers.pfirst = pnext;
 								if (item == site_settings.triggers.plast)	//如果是刪除最後一項
 									site_settings.triggers.plast = pprev;
 								delete item;
 								site_settings.triggers.count--;
-								item = pprev;
+								item = NULL;
 							}
 						}
 					}
 				}
-				pprev = item;	//紀錄前一個，以用於刪除項目時
-				item = item ? item->pnext : NULL;	//next item
+				if (item)
+					pprev = item;	//紀錄前一個，以用於刪除項目時
+				item = pnext;	//next item
 			}
 		}
 	}

@@ -10,7 +10,7 @@
 | WindowsTerminalRowTests | 使用正式 Windows 碼頁與 UAO 表驗證列投影 |
 | TerminalBoundaryTests、SynchronizedOutputTests | 正式收字與游標、折行、編碼切換；同步快照與可讀時機 |
 | Sgr66Tests、ArticleProgressTests | ANSI 色彩與選單資源；文章進度、跨頁與文字匯出 |
-| KeepAliveTests | Keep-Alive 協商、計時與設定相容性 |
+| KeepAliveTests | Keep-Alive 協商、計時與設定相容性；自動回覆觸發器的比對與次數移除 |
 
 在 Visual Studio Developer PowerShell 建置同組態主程式後，再建置與執行對應測試。例如：
 
