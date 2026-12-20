@@ -80,3 +80,10 @@ WebSocket 連線使用 Windows 內建的 WinHTTP，不需要額外部署 WebSock
 
 執行 `Package_Release.bat` 會建置 Release 版並產生 `dist\PCMan.<版本日期>.zip`。
 完整發布步驟見 [Release_procedure.txt](Release_procedure.txt)。
+
+GitHub Actions 會在下列時機自動執行，設定檔為 [build.yml](.github/workflows/build.yml)：
+
+| 時機 | 結果 |
+| --- | --- |
+| 對 `master` 發 Pull Request，或在 Actions 頁面手動執行 | 建置、測試並打包；zip 可從該次執行頁面的 Artifacts 下載 |
+| 推送版本 tag，例如 `20261206` | 另外建立附有 zip 的 Release 草稿，確認後再手動發布 |

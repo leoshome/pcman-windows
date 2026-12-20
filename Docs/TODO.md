@@ -16,7 +16,7 @@ PTT 畫面、協定與編碼相關的待辦見[相容性清單](PTT-Compatibilit
 
 ### GitHub Actions 自動發布
 
-- [ ] 推送版本 tag 時，以 `Package_Release.bat` 的流程建置並發布 zip。安裝包完成後再一併加入。
+- [ ] 安裝包完成後，加入 [build.yml](../.github/workflows/build.yml) 一併發布。
 
 ## 程式
 

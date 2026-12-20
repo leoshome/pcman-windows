@@ -1,0 +1,89 @@
+# 自動建置與發布
+#
+# 發 Pull Request 到 master、或在 Actions 頁面手動執行：建置、測試、打包，zip 放在該次執行的 Artifacts
+# 推送版本 tag (例如 20261206、20261206v2)：另外建立 Release 草稿並附上 zip，確認內容後再手動發布
+name: 建置與發布
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+  push:
+    tags: ['20[0-9][0-9][0-9][0-9][0-9][0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 建置、測試與打包
+    # 這個環境內建 v143 工具集與對應的 MFC。windows-latest (VS 2026) 沒有 v143 的 MFC，無法建置
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      # 文字檔在 zip 內須為 CRLF，與本機打包相同
+      - name: 設定換行字元
+        run: git config --global core.autocrlf true
+
+      - name: 取得程式碼
+        uses: actions/checkout@v7
+
+      - name: 確認 tag、版本號與 changelog 一致
+        if: github.ref_type == 'tag'
+        shell: powershell
+        run: ./.github/Check-ReleaseVersion.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: 建置並打包
+        shell: cmd
+        run: call Package_Release.bat
+
+      - name: 確認 Version.h 已更新
+        shell: pwsh
+        run: |
+          git diff --exit-code -- Lite/Version.h
+          if ($LASTEXITCODE) { throw 'Lite/Version.h 與 Version_Set_Lite.bat 不一致。請在本機建置後一併提交 Version.h。' }
+
+      - name: 執行自動測試
+        shell: powershell
+        run: ./Tests/Run-Tests.ps1 -Configuration Release
+
+      - name: 上傳 zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: PCMan
+          path: dist/PCMan.*.zip
+          if-no-files-found: error
+
+  release:
+    name: 建立 Release 草稿
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: 取得程式碼
+        uses: actions/checkout@v7
+
+      - name: 下載 zip
+        uses: actions/download-artifact@v8
+        with:
+          name: PCMan
+          path: dist
+
+      - name: 建立草稿並附上 zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # 在網頁上先建立 Release 的情況：只補上 zip，不改內容；已有同名 zip 時會失敗，不會覆蓋
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/PCMan.*.zip
+            exit
+          fi
+          # 說明先帶入 changelog 最新一版的內容
+          awk '/^[^0-9]*[0-9][0-9][0-9][0-9]\/[0-9][0-9]\/[0-9][0-9]:/ { if (n++) exit; next } /^完整說明/ { next } { print }' \
+            Lite/Data/changelog.txt > notes.md
+          gh release create "$TAG" dist/PCMan.*.zip --draft --verify-tag --title "PCMan ${TAG:0:8}" --notes-file notes.md
