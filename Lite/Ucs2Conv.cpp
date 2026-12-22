@@ -167,7 +167,7 @@ BOOL CUcs2Conv::InitBig52Ucs2Tab()
 	CFile file;
 	long size;
 	if (file.Open(m_TabDirPath + "B2U", CFile::modeRead)
-		&& (size = file.GetLength()) <= B2U_TAB_SIZE)
+		&& (size = static_cast<long>(file.GetLength())) <= B2U_TAB_SIZE)
 	{
 		m_Big52Ucs2_Tab = new unsigned char[size];
 		file.Read(m_Big52Ucs2_Tab, size);
@@ -184,7 +184,7 @@ BOOL CUcs2Conv::InitUcs22Big5Tab()
 {
 	CFile file;
 	if (file.Open(m_TabDirPath + "U2B", CFile::modeRead)
-		&& (m_Ucs2TabSize = file.GetLength()) <= U2B_TAB_SIZE)
+		&& (m_Ucs2TabSize = static_cast<size_t>(file.GetLength())) <= U2B_TAB_SIZE)
 	{
 		m_Ucs22Big5_Tab = new unsigned char[m_Ucs2TabSize];
 		file.Read(m_Ucs22Big5_Tab, m_Ucs2TabSize);

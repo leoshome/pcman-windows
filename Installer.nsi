@@ -5,14 +5,21 @@ Unicode true
 
 ; HM NIS Edit Wizard helper defines
 !define PRODUCT_NAME "PCMan"
-!define SRC_DIR "Lite\Release\PCMan"
+!define SRC_DIR "Lite\Data"
+!define EXE_PATH "Lite\Release\PCMan\PCMan.exe"
 !define CONFIG_FOLDER "PCMAN"
 OutFile ".\Release\PCMan.exe"
 
 !define PRODUCT_DIR "${PRODUCT_NAME}"
-!define PRODUCT_VERSION "Novus"
+; Version comes from the built PCMan.exe, so Version_Set_Lite.bat is the only place to change it
+!getdllversion "${EXE_PATH}" PCMAN_VER_
+!define PRODUCT_VERSION "${PCMAN_VER_1}.${PCMAN_VER_2}.${PCMAN_VER_3}"
+; Shortcut names stay fixed across versions so upgrades overwrite them and uninstall removes them
+!define PRODUCT_SHORTCUT_NAME "${PRODUCT_NAME}"
+; Shortcut name used by older installers, removed on install and uninstall
+!define LEGACY_SHORTCUT_NAME "${PRODUCT_NAME} Novus"
 !define PRODUCT_PUBLISHER "PCMan Team"
-!define PRODUCT_WEB_SITE "https://github.com/pcman-bbs/pcman-windows"
+!define PRODUCT_WEB_SITE "https://github.com/windspfy/pcman-windows"
 !define PRODUCT_DIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\App Paths\PCMan.exe"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
 !define PRODUCT_UNINST_ROOT_KEY "HKLM"
@@ -105,24 +112,29 @@ Section SEC01
   
   SetOverwrite on
   ;SetOverwrite ifnewer
-  File /r /x "Symbols.txt" /x "Config" /x "*.svn" /x "Portable" "${SRC_DIR}\*.*"
+; PCMan.exe cannot write to Program Files, so install the default files directly
+  File /r /x "Defaults" /x "*.svn" /x "Portable" "${SRC_DIR}\*.*"
+  File "${EXE_PATH}"
+  File "OpenSourceLicenses.txt"  ; Shown in the About dialog
 
   SetOverwrite off
-  File "${SRC_DIR}\Symbols.txt"
+  File /r /x "Config" "${SRC_DIR}\Defaults\*.*"
 
   SetOutPath "$INSTDIR\Config"
-  File "${SRC_DIR}\Config\Config.ini"
-  File "${SRC_DIR}\Config\BBSFavorites"
-  File "${SRC_DIR}\Config\FUS"
+  File "${SRC_DIR}\Defaults\Config\Config.ini"
+  File "${SRC_DIR}\Defaults\Config\BBSFavorites"
+  File "${SRC_DIR}\Defaults\Config\FUS"
 
   SetOverwrite on
-  File "${SRC_DIR}\Config\*.bmp"
+  File "${SRC_DIR}\Defaults\Config\*.bmp"
 
   SetShellVarContext all    ; Install for all users
 
+  Delete "$SMPROGRAMS\${PRODUCT_DIR}\${LEGACY_SHORTCUT_NAME}.lnk"
+  Delete "$DESKTOP\${LEGACY_SHORTCUT_NAME}.lnk"
   CreateDirectory "$SMPROGRAMS\${PRODUCT_DIR}"
-  CreateShortCut "$SMPROGRAMS\${PRODUCT_DIR}\${PRODUCT_NAME} ${PRODUCT_VERSION}.lnk" "$INSTDIR\PCMan.exe"
-  CreateShortCut "$DESKTOP\${PRODUCT_NAME} ${PRODUCT_VERSION}.lnk" "$INSTDIR\PCMan.exe"
+  CreateShortCut "$SMPROGRAMS\${PRODUCT_DIR}\${PRODUCT_SHORTCUT_NAME}.lnk" "$INSTDIR\PCMan.exe"
+  CreateShortCut "$DESKTOP\${PRODUCT_SHORTCUT_NAME}.lnk" "$INSTDIR\PCMan.exe"
 
   StrCmp $LANGUAGE ${LANG_TRADCHINESE} Chi Eng
   Chi:
@@ -190,6 +202,7 @@ Section Uninstall
   Delete "$INSTDIR\B2U"
   Delete "$INSTDIR\U2B"
   Delete "$INSTDIR\Story.txt"
+  Delete "$INSTDIR\OpenSourceLicenses.txt"
   Delete "$INSTDIR\BBSList"
   Delete "$INSTDIR\${PRODUCT_NAME}.url"
   Delete "$INSTDIR\Symbols.exe"
@@ -203,10 +216,11 @@ Section Uninstall
 
   SetShellVarContext all    ; Install for all users
 
-  Delete "$SMPROGRAMS\${PRODUCT_DIR}\${PRODUCT_NAME} ${PRODUCT_VERSION}.lnk"
+  Delete "$SMPROGRAMS\${PRODUCT_DIR}\${PRODUCT_SHORTCUT_NAME}.lnk"
   RMDir /r "$SMPROGRAMS\${PRODUCT_DIR}"
 
-  Delete "$DESKTOP\${PRODUCT_NAME} ${PRODUCT_VERSION}.lnk"
+  Delete "$DESKTOP\${PRODUCT_SHORTCUT_NAME}.lnk"
+  Delete "$DESKTOP\${LEGACY_SHORTCUT_NAME}.lnk"
 
   RMDir "$INSTDIR"
 

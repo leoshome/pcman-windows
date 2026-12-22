@@ -77,7 +77,7 @@ const unsigned char* CChiConv::GetBig52GBTab()
 		CFile tab;
 		if (tab.Open(m_TabDirPath + "Big52GB", CFile::modeRead))
 		{
-			size_t len = tab.GetLength();
+			size_t len = static_cast<size_t>(tab.GetLength());
 			m_Big52GB_Tab = (unsigned char*)new char[len];
 			tab.Read(m_Big52GB_Tab, len);
 			tab.Close();
@@ -93,7 +93,7 @@ const unsigned char* CChiConv::GetGB2Big5Tab()
 		CFile tab;
 		if (tab.Open(m_TabDirPath + "GB2Big5", CFile::modeRead))
 		{
-			size_t len = tab.GetLength();
+			size_t len = static_cast<size_t>(tab.GetLength());
 			m_GB2Big5_Tab = (unsigned char*)new char[len];
 			tab.Read(m_GB2Big5_Tab, len);
 			tab.Close();

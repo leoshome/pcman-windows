@@ -47,8 +47,11 @@ struct CTermView
     UINT GetCodePage() { return codePage; }
     int left_margin = 0, chw = 1, lineh = 2;
     bool blight = true;
-    UINT SetDCColors(CDC*, BYTE, BOOL) { return ETO_OPAQUE; }
-    void FillBkRect(CDC&, CRect&, BYTE, BOOL) {}
+    UINT drawOptions = ETO_OPAQUE;
+    BYTE drawColor = 7;
+    UINT SetDCColors(CDC*, BYTE color, BOOL) { drawColor = color; return drawOptions; }
+    std::vector<std::pair<CRect, BYTE>> fills;
+    void FillBkRect(CDC&, CRect& rect, BYTE color, BOOL) { fills.emplace_back(rect, color); }
     void DrawUtf8Line(CDC&, LPCSTR, BYTE*, BYTE*, int);
     void HideCaret() {}
     void ShowCaret() {}
@@ -176,14 +179,54 @@ public:
 };
 static std::wstring painted;
 static bool IsAttrBlink(BYTE value) { return (value & 128) != 0; }
-static BOOL CaptureText(HDC, int, int, UINT, LPCRECT, LPCWSTR text, UINT count, const INT*)
+struct PaintCall { int x; CRect clip; std::wstring text; UINT options; BYTE color; };
+static std::vector<PaintCall> paintCalls;
+static const CTermView* paintView = nullptr;
+static BOOL CaptureText(HDC, int x, int, UINT options, LPCRECT clip, LPCWSTR text, UINT count, const INT*)
 {
+    paintCalls.push_back({x, CRect(clip), std::wstring(text, count), options, paintView ? paintView->drawColor : BYTE(7)});
     painted.append(text, count);
     return TRUE;
 }
 #define ExtTextOutW CaptureText
 #include "ProductionBoundaryMethods.inc"
 #undef ExtTextOutW
+
+static void CheckUtf8DualPainting()
+{
+    for (bool grouped : {false, true})
+        for (UINT options : {UINT(ETO_OPAQUE), 0u})
+            for (int blink = 0; blink < 4; ++blink)
+            {
+                CTelnetConn conn;
+                conn.ReSizeBuffer(6, 80, 4);
+                conn.ui.codePage = CP_UTF8;
+                conn.Feed(std::string("A\x1b[") + (blink & 1 ? "5;" : "") + "31;66;0;" + (blink & 2 ? "5;" : "") + "32m" + u8"中文");
+                AppConfig.old_textout = grouped;
+                conn.ui.drawOptions = options;
+                conn.ui.blight = false; // Blinking text is in its hidden phase.
+                conn.ui.fills.clear();
+                paintCalls.clear();
+                paintView = &conn.ui;
+                CDC dc;
+                conn.ui.DrawUtf8Line(dc, conn.screen[conn.first_line], nullptr, nullptr, 0);
+                paintView = nullptr;
+                AppConfig.old_textout = false;
+                const BYTE left = blink & 1 ? 129 : 1, right = blink & 2 ? 130 : 2;
+                Check(paintCalls.size() > 3, "dual-color character is painted separately from its neighbors");
+                const auto& whole = paintCalls[1];
+                const auto& half = paintCalls[2];
+                Check(whole.x == 1 && whole.clip == CRect(1, 0, 3, 2) && whole.color == right &&
+                    whole.text == (blink & 2 ? L"" : L"中"), "right color paints the whole character first");
+                Check(half.x == 1 && half.clip == CRect(1, 0, 2, 2) && half.color == left &&
+                    half.text == (blink & 1 ? L"" : L"中") && (half.options & ETO_CLIPPED),
+                    "left color repaints only the left half of the same character");
+                Check(paintCalls[3].x == 3 && paintCalls[3].color == right, "next character keeps the right color");
+                if (!options)
+                    Check(conn.ui.fills.size() == paintCalls.size() && conn.ui.fills[2].first == half.clip &&
+                        conn.ui.fills[2].second == left, "picture background is restored under the left half");
+            }
+}
 
 static void CheckOpaqueStrings()
 {
@@ -767,6 +810,7 @@ int main()
     }
     CheckBig5Receive();
     CheckOpaqueStrings();
+    CheckUtf8DualPainting();
     CheckScrolling();
     CheckResize();
     CheckIntegration();

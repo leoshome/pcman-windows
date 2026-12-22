@@ -297,9 +297,8 @@ BEGIN
     PUSHBUTTON      "加到我的最愛 (&F)",ID_SITES_ADDFAVORITE,263,124,70,15
     PUSHBUTTON      "加到首頁 (&H)",ID_SITES_ADDHOME,263,141,70,15
     LTEXT           "用滑鼠直接拖曳改變順序，按住 Ctrl 拖曳可以複製，右鍵選單尚有功能。 要將某站台或資料夾移到其他資料夾內，只要拖曳到目標資料夾上停留一秒，資料夾就會自動展開",
-                    IDC_STATIC2,264,177,69,82
+                    IDC_STATIC2,264,160,69,95
     PUSHBUTTON      "刪除 (&D)",ID_SITES_DEL,263,107,70,15
-    PUSHBUTTON      "更新列表 (&U)",ID_SITES_UPDATE,263,159,70,15
 END
 
 IDD_OTHER DIALOG DISCARDABLE  0, 0, 274, 169
@@ -882,12 +881,10 @@ BEGIN
     IDS_COPY_URL            "複製連結位址"
     IDS_TEST                "TEST"
     IDS_WAV_FILTER          "WAV 音效檔 (*.wav)|*.wav|"
-    IDS_SITELIST_UPDATE_SUCCESS "更新完成!"
 END
 
 STRINGTABLE DISCARDABLE 
 BEGIN
-    IDS_SITELIST_UPDATE_FAIL "更新失敗!"
     IDS_WEB_SEARCH          "搜尋網頁"
     IDS_PROMPT_IMPORT       "PCMan 偵測到目錄中有舊版 PCMan 2004 設定檔，格式和新版使用的並不相容。\n\n建議您上官方網站 http://pcman.openfoundry.org/faq.html 參考如何匯入舊版設定檔的說明。"
     IDS_PCMAN_CLOSE         "PCMan 即將關閉"

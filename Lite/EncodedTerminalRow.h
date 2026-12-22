@@ -164,7 +164,7 @@ namespace TerminalCells
                     {
                         auto& trail = result_.cells_[column_ + 1];
                         trail.text.clear(); trail.width = 0; trail.continuation = true;
-                        trail.style = result_.source_[splitStyle ? end - 1 : begin].style;
+                        trail.style = result_.source_[splitStyle || lead.style.dual ? end - 1 : begin].style;
                         result_.ranges_[column_ + 1] = {begin, end};
                     }
                     column_ += width;

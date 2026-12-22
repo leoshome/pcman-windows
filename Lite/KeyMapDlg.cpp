@@ -99,7 +99,7 @@ void CKeyMapDlg::OnOK()
 	for (int i = 0;i < c;i++)
 	{
 		str = list.GetItemText(i, 1);
-		CKeyMapEntry ent;
+		CKeyMapEntry ent = {};	//strncpy 不一定補結尾的 0
 		DWORD inf = list.GetItemData(i);
 		ent.key = LOWORD(inf);
 		ent.fVirt = (BYTE)HIWORD(inf);

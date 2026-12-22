@@ -101,7 +101,6 @@ BEGIN_MESSAGE_MAP(CTermView, CWnd)
 	ON_WM_MOUSEWHEEL()
 	ON_COMMAND(ID_SMOOTH_DRAW, OnSmoothDraw)
 	ON_COMMAND(ID_CURCON_SETTINGS, OnCurConSettings)
-	ON_COMMAND(ID_UPDATE_BBSLIST, OnUpdateBBSList)
 	ON_COMMAND(ID_DISCONNECT, OnDisConnect)
 	ON_COMMAND(ID_ANSICOPY, OnAnsiCopy)
 	ON_COMMAND(ID_ANSIEDITOR, OnAnsiEditor)
@@ -190,7 +189,6 @@ CTermView::CTermView()
 
 	cp_id = ::GetACP();
 	ime_prop = ImmGetProperty(GetKeyboardLayout(0), IGP_PROPERTY);
-	os_ver_nt = ::GetVersion() < 0x80000000 ? TRUE : FALSE;
 
 }
 
@@ -1438,7 +1436,7 @@ void CTermView::OnEditPastefile()
 		CFile file;
 		if (file.Open(dlg.GetPathName(), CFile::modeRead))
 		{
-			int len = file.GetLength();
+			int len = static_cast<int>(file.GetLength());
 			char *data = new char[len+1];
 			file.Read(data, len);
 			data[len] = 0;
@@ -2313,6 +2311,10 @@ void CTermView::DrawUtf8Line(CDC& dc, LPCSTR line, BYTE* selectionBegin, BYTE* s
 	const auto selected = [&](int x) {
 		return selectionBegin && attrs + x >= selectionBegin && attrs + x < selectionEnd;
 	};
+	//SGR 66 雙色字：右半屬性存在後一格
+	const auto isDual = [&](int x) {
+		return row.At(x).width == 2 && row.At(x + 1).style.attribute != row.At(x).style.attribute;
+	};
 	std::wstring text;
 	std::vector<int> advances;
 	text.reserve(columns);
@@ -2322,6 +2324,7 @@ void CTermView::DrawUtf8Line(CDC& dc, LPCSTR line, BYTE* selectionBegin, BYTE* s
 		const auto& cell = row.At(x);
 		const BYTE attr = cell.style.attribute;
 		const bool invert = selected(x);
+		const bool dual = isDual(x);
 		int end = x;
 		text.clear();
 		advances.clear();
@@ -2341,15 +2344,23 @@ void CTermView::DrawUtf8Line(CDC& dc, LPCSTR line, BYTE* selectionBegin, BYTE* s
 			advances.resize(text.size(), 0);
 			advances.back() = chw * glyph.width;
 			end += glyph.width;
-			if (!AppConfig.old_textout || text.size() - begin > 1) break;
-		} while (end < columns && row.At(end).style.attribute == attr && selected(end) == invert);
+			if (dual || !AppConfig.old_textout || text.size() - begin > 1) break;
+		} while (end < columns && row.At(end).style.attribute == attr && selected(end) == invert && !isDual(end));
 
-		const UINT options = SetDCColors(&dc, attr, invert);
 		CRect rect(left_margin + x * chw, y, left_margin + end * chw, y + lineh);
-		if (!(options & ETO_OPAQUE)) FillBkRect(dc, rect, attr, invert);
-		const bool visible = !IsAttrBlink(attr) || blight || telnet->sel_end != telnet->sel_start;
-		::ExtTextOutW(dc.GetSafeHdc(), rect.left, y, options | ETO_CLIPPED, rect,
-			text.data(), visible ? static_cast<UINT>(text.size()) : 0, advances.data());
+		const auto draw = [&](BYTE color) {
+			const UINT options = SetDCColors(&dc, color, invert);
+			if (!(options & ETO_OPAQUE)) FillBkRect(dc, rect, color, invert);
+			const bool visible = !IsAttrBlink(color) || blight || telnet->sel_end != telnet->sel_start;
+			::ExtTextOutW(dc.GetSafeHdc(), rect.left, y, options | ETO_CLIPPED, rect,
+				text.data(), visible ? static_cast<UINT>(text.size()) : 0, advances.data());
+		};
+		if (dual)	//先以右半顏色輸出整個字，再輸出左半
+		{
+			draw(row.At(x + 1).style.attribute);
+			rect.right -= chw;
+		}
+		draw(attr);
 		x = end;
 	}
 }
@@ -2592,7 +2603,7 @@ BOOL CTermView::OpenAnsFile(LPCTSTR filepath)
 		parent->tab.SetItemText(parent->tab.GetCurSel(), title);
 		telnet->name = title;
 
-		int len = file.GetLength();
+		int len = static_cast<int>(file.GetLength());
 		char *data = new char[len];
 		file.Read(data, len);
 		char *pdata = data, *eod = data + len;
@@ -2979,11 +2990,6 @@ void CTermView::OnEditOpenURL(UINT id)
 	AppConfig.hyper_links.OpenURL(url);
 }
 
-void CTermView::OnUpdateBBSList()
-{
-	ShellExecute(AfxGetMainWnd()->m_hWnd, "open", AppPath + "UBL.exe", AppPath + "sites.dat", AppPath, SW_SHOW);
-}
-
 
 CString CTermView::GetSelText()
 {
@@ -3171,7 +3177,6 @@ void CTermView::OnLayoutChanged()
 void CTermView::ConnectStr(CString name, CString dir)
 {
 	CString url;
-	unsigned short port;
 	int i = name.Find('\t');
 	url = name.Mid(i + 1);
 	char type = name[0];
@@ -3421,18 +3426,9 @@ void CTermView::CopySelText()
 
 	if (!seltext.IsEmpty())
 	{
-		if (IsWinNT())
-		{
-			CStringW unicode = DecodeText(seltext);
-			CClipboard::SetTextW(m_hWnd, unicode);
-			paste_block = telnet->sel_block;
-		}
-		// !WinNT
-		else
-		{
-			CClipboard::SetText(m_hWnd, seltext);
-			paste_block = telnet->sel_block;
-		}
+		CStringW unicode = DecodeText(seltext);
+		CClipboard::SetTextW(m_hWnd, unicode);
+		paste_block = telnet->sel_block;
 	}
 
 	if (AppConfig.auto_cancelsel)

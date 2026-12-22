@@ -2,9 +2,40 @@ PCMan Lite release procedure
 ============================
 
 1. Update the version values in Version_Set_Lite.bat.
-2. Run Version_PreBuildEvent_Lite.bat to regenerate Lite/Version.h.
-3. Rebuild PCMan.sln using Release|Win32.
-4. Run Scripts/AfterBuild.ps1 to create the Lite archive and installer.
+   The build regenerates Lite/Version.h from this file.
+2. Add the release notes to Lite/Data/changelog.txt.
+3. Build Release|Win32 once so Lite/Version.h is regenerated, then commit the
+   changes. The zip takes every file except PCMan.exe from the current commit,
+   so uncommitted changes are not packed.
+4. Merge into master, then push a tag named after the version: 20261206, or
+   20261206v2 to release the same version again.
+5. GitHub Actions (.github/workflows/build.yml) checks that the tag matches the
+   version and the changelog, builds, runs the tests and creates a draft
+   release with the zip attached. Review the draft and publish it.
+
+Package_Release.bat creates the same zip on your own computer, as
+dist/PCMan.<yyyymmdd>.zip.
+
+Files that users may change (settings, favorites, site list, keyboard maps,
+symbols) belong in Lite/Data/Defaults. PCMan copies the missing ones at
+startup. Never put them elsewhere in Lite/Data, or unpacking a new version
+over an old one will overwrite the user's files.
+
+Installer (optional)
+--------------------
+
+Requires NSIS (https://nsis.sourceforge.io/).
+
+1. Build Release|Win32, for example by running Package_Release.bat.
+2. Download the Visual C++ Redistributable (x86) and save it in the repository
+   root as vc_redist.x86.exe:
+   https://go.microsoft.com/fwlink/?LinkId=746571
+3. Make sure the files under Lite/Data are unmodified. Unlike the zip, the
+   installer packs them from the working folder, so uncommitted changes would
+   be included.
+4. Create the Release folder in the repository root if it does not exist.
+5. Compile the installer. The output is Release/PCMan.exe.
+   "C:\Program Files (x86)\NSIS\makensis.exe" Installer.nsi
 
 The final PCMan Combo source is archived by the Git tag combo-final and is no
 longer built or released from the main development branch.
