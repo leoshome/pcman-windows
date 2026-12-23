@@ -240,7 +240,7 @@ inline void CAppConfig::Default()
 //	HyperLink Settings
 	link_underline = 1;
 	link_autoswitch = 0;
-	image_preview = 1;
+	image_preview = 0;
 	image_preview_whitelist_only = 1;
 	image_preview_trusted_domains = CImagePreview::DefaultTrustedDomains();
 

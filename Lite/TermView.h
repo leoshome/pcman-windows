@@ -240,6 +240,7 @@ private:
 	}
 
 	CRect TextRect() const;
+	void RefreshImagePreviewAtCursor();
 	CImagePreview image_preview_;
 	bool tracking_mouse_leave_ = false;
 };

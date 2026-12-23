@@ -1098,9 +1098,12 @@ void CTermView::OnPaint()
 		SelectObject(drawdc.m_hDC, h_old);
 		DeleteObject(draw_bmp);
 		drawdc.DeleteDC();
-		return;
 	}
-	DrawScreen(dc);
+	else
+	{
+		DrawScreen(dc);
+	}
+	RefreshImagePreviewAtCursor();
 }
 
 void CTermView::OnSize(UINT nType, int cx, int cy)
@@ -2207,6 +2210,34 @@ BOOL CTermView::OnMouseWheel(UINT nFlags, short zDelta, CPoint point_In)
 	}
 
 	return CWnd::OnMouseWheel(nFlags, zDelta, pt);
+}
+
+void CTermView::RefreshImagePreviewAtCursor()
+{
+	if (!telnet || !AppConfig.image_preview || ::GetFocus() != m_hWnd || ::GetCapture() == m_hWnd)
+	{
+		image_preview_.Hide();
+		return;
+	}
+
+	CPoint pt;
+	if (!::GetCursorPos(&pt))
+	{
+		image_preview_.Hide();
+		return;
+	}
+	ScreenToClient(&pt);
+	if (!TextRect().PtInRect(pt))
+	{
+		image_preview_.Hide();
+		return;
+	}
+
+	CString hover_url = HyperLinkHitTest(pt);
+	image_preview_.OnHover(m_hWnd, hover_url, pt,
+		true,
+		AppConfig.image_preview_whitelist_only != 0,
+		AppConfig.image_preview_trusted_domains);
 }
 
 inline void CTermView::DrawScreen(CDC &dc)
