@@ -13,8 +13,7 @@ protected:
 	virtual BOOL OnInitDialog();
 	virtual void OnOK();
 
-	afx_msg void OnToggleOption();
-	afx_msg void OnSelChangeList();
+	afx_msg void UpdateUI();
 	afx_msg void OnAddDomain();
 	afx_msg void OnDelDomain();
 	afx_msg void OnResetDomains();
@@ -23,5 +22,4 @@ protected:
 
 private:
 	void PopulateDomainList(LPCTSTR domains_csv);
-	void UpdateUI();
 };

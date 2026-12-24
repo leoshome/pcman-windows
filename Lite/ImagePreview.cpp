@@ -3,6 +3,7 @@
 #include <shlwapi.h>
 #include <wincodec.h>
 #include <winhttp.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <cctype>
@@ -17,7 +18,7 @@ namespace {
 
 constexpr UINT kMsgPreviewReady = WM_APP + 1;
 constexpr size_t kMaxDownloadBytes = 10 * 1024 * 1024;
-constexpr size_t kMaxCacheItems = 32;
+constexpr size_t kMaxCacheItems = 100;
 constexpr size_t kMaxCacheBytes = 32 * 1024 * 1024;
 constexpr UINT kMaxDecodeWidth = 1280;
 constexpr UINT kMaxDecodeHeight = 960;
@@ -26,15 +27,8 @@ constexpr char kWindowClass[] = "PCManImagePreview";
 
 struct PreviewPayload
 {
-	uint64_t generation = 0;
 	std::string url;
 	std::shared_ptr<CImagePreview::DecodedImage> image;
-	std::wstring error_reason;
-};
-
-struct ResolveResult
-{
-	std::string url;
 	std::wstring error_reason;
 };
 
@@ -57,26 +51,42 @@ bool EndsWithNoCase(const std::string& s, const char* suffix)
 	return _stricmp(s.c_str() + (s.size() - n), suffix) == 0;
 }
 
-std::vector<std::string> ParseTrustedDomains(const char* raw_domains)
+bool HasImageExt(const std::string& s)
 {
-	std::vector<std::string> result;
-	const std::string src = (raw_domains && *raw_domains) ? raw_domains : kDefaultTrustedDomains;
-	size_t i = 0;
-	while (i < src.size())
+	static constexpr const char* kExts[] = { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp" };
+	for (const char* ext : kExts)
 	{
-		while (i < src.size() && (src[i] == ',' || std::isspace(static_cast<unsigned char>(src[i]))))
-			++i;
-		if (i >= src.size())
-			break;
-		size_t j = i;
-		while (j < src.size() && src[j] != ',' && !std::isspace(static_cast<unsigned char>(src[j])))
-			++j;
-		std::string d = CImagePreview::NormalizeDomain(src.substr(i, j - i).c_str());
-		if (!d.empty())
-			result.push_back(std::move(d));
-		i = j;
+		if (EndsWithNoCase(s, ext))
+			return true;
 	}
-	return result;
+	return false;
+}
+
+bool HasUserInfoInAuthority(const std::string& url)
+{
+	const size_t scheme_end = url.find("://");
+	if (scheme_end == std::string::npos)
+		return false;
+	const size_t auth_start = scheme_end + 3;
+	const size_t auth_end = url.find_first_of("/?#", auth_start);
+	const size_t at_pos = url.find('@', auth_start);
+	return at_pos != std::string::npos && (auth_end == std::string::npos || at_pos < auth_end);
+}
+
+std::string ExtractHost(const std::string& url)
+{
+	const size_t scheme_end = url.find("://");
+	if (scheme_end == std::string::npos)
+		return {};
+	const size_t host_start = scheme_end + 3;
+	const size_t host_end = url.find_first_of("/?#", host_start);
+	std::string host = (host_end == std::string::npos)
+		? url.substr(host_start)
+		: url.substr(host_start, host_end - host_start);
+	const size_t port_pos = host.find(':');
+	if (port_pos != std::string::npos)
+		host.resize(port_pos);
+	return host;
 }
 
 // Mirrors ptt-term's INITIAL_TRUSTED_IMAGE_DOMAINS and isTrustedImageDomain() in src/plugins/media_previewer/image_preview_util.js.
@@ -100,122 +110,6 @@ bool IsTrustedImageDomain(const std::string& host, const std::vector<std::string
 	return false;
 }
 
-bool IsAllowedImageExt(const std::string& ext)
-{
-	static const char* kExts[] = { "jpg", "jpeg", "png", "gif", "webp", "bmp" };
-	for (const char* allowed : kExts)
-	{
-		if (_stricmp(ext.c_str(), allowed) == 0)
-			return true;
-	}
-	return false;
-}
-
-std::string ExtractHost(const std::string& url)
-{
-	const size_t scheme_end = url.find("://");
-	if (scheme_end == std::string::npos)
-		return {};
-	const size_t host_start = scheme_end + 3;
-	const size_t host_end = url.find_first_of("/?#", host_start);
-	std::string host = (host_end == std::string::npos)
-		? url.substr(host_start)
-		: url.substr(host_start, host_end - host_start);
-	const size_t port_pos = host.find(':');
-	if (port_pos != std::string::npos)
-		host.resize(port_pos);
-	return host;
-}
-
-// Restrict pre-fetch requests to trusted image domains and known URL patterns.
-// Mirrors ptt-term's resolveImageUrl() in src/plugins/media_previewer/image_preview_util.js.
-ResolveResult ResolveImageUrl(const char* raw_url, bool whitelist_only, const char* trusted_domains_raw)
-{
-	if (!raw_url || !*raw_url)
-		return {};
-
-	std::string url(raw_url);
-	while (!url.empty() && std::isspace(static_cast<unsigned char>(url.back())))
-		url.pop_back();
-
-	if (!StartsWithNoCase(url, "http://") && !StartsWithNoCase(url, "https://"))
-		return {};
-
-	const std::string host = ExtractHost(url);
-	const size_t scheme_end = url.find("://") + 3;
-	const size_t path_pos = url.find('/', scheme_end);
-	const size_t q_pos = url.find_first_of("?#");
-	const size_t hash_pos = url.find('#');
-	const std::string base = (q_pos == std::string::npos) ? url : url.substr(0, q_pos);
-	const std::string no_hash = (hash_pos == std::string::npos) ? url : url.substr(0, hash_pos);
-
-	bool has_image_ext = false;
-	static const char* kExts[] = { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp" };
-	for (const char* ext : kExts)
-	{
-		if (EndsWithNoCase(base, ext) || EndsWithNoCase(no_hash, ext))
-		{
-			has_image_ext = true;
-			break;
-		}
-	}
-
-	const std::vector<std::string> trusted = ParseTrustedDomains(trusted_domains_raw);
-	const bool is_trusted = IsTrustedImageDomain(host, trusted);
-	if (whitelist_only && !is_trusted)
-	{
-		if (has_image_ext)
-			return {{}, L"網域不在信任清單"};
-		return {};
-	}
-
-	if ((_stricmp(host.c_str(), "imgur.com") == 0 ||
-		_stricmp(host.c_str(), "i.imgur.com") == 0 ||
-		_stricmp(host.c_str(), "m.imgur.com") == 0) &&
-		path_pos != std::string::npos)
-	{
-		std::string path = base.substr(path_pos + 1);
-		if (StartsWithNoCase(path, "gallery/"))
-			path.erase(0, 8);
-		else if (StartsWithNoCase(path, "a/"))
-			path.erase(0, 2);
-
-		if (!path.empty() && path.find('/') == std::string::npos)
-		{
-			std::string id = path;
-			std::string ext = "jpg";
-			const size_t dot = path.find('.');
-			if (dot != std::string::npos)
-			{
-				id = path.substr(0, dot);
-				ext = path.substr(dot + 1);
-				if (!IsAllowedImageExt(ext))
-					return {{}, L"不支援此 Imgur 連結格式"};
-			}
-			const bool alnum_id = !id.empty() && std::all_of(id.begin(), id.end(),
-				[](unsigned char c) { return std::isalnum(c) != 0; });
-			if (alnum_id)
-				return {"https://i.imgur.com/" + id + "." + ext, L""};
-		}
-		return {{}, L"不支援此 Imgur 連結格式"};
-	}
-
-	if (_stricmp(host.c_str(), "pbs.twimg.com") == 0 &&
-		path_pos != std::string::npos &&
-		StartsWithNoCase(url.substr(path_pos), "/media/"))
-	{
-		return {url, L""};
-	}
-
-	if (has_image_ext)
-		return {url, L""};
-
-	if (is_trusted)
-		return {{}, L"非直接圖片網址"};
-
-	return {};
-}
-
 std::wstring Utf8ToWide(const std::string& s)
 {
 	if (s.empty())
@@ -231,7 +125,6 @@ std::wstring Utf8ToWide(const std::string& s)
 std::vector<BYTE> DownloadImageBytes(
 	const std::string& url,
 	const std::shared_ptr<CImagePreview::SharedState>& state,
-	uint64_t generation,
 	std::wstring& out_error)
 {
 	out_error.clear();
@@ -247,7 +140,7 @@ std::vector<BYTE> DownloadImageBytes(
 	uc.dwHostNameLength = static_cast<DWORD>(-1);
 	uc.dwUrlPathLength = static_cast<DWORD>(-1);
 	uc.dwExtraInfoLength = static_cast<DWORD>(-1);
-	if (!WinHttpCrackUrl(wurl.c_str(), 0, 0, &uc) || !uc.lpszHostName || uc.dwHostNameLength == 0)
+	if (!WinHttpCrackUrl(wurl.c_str(), 0, 0, &uc) || uc.dwHostNameLength == 0)
 	{
 		out_error = L"無效網址";
 		return {};
@@ -324,7 +217,7 @@ std::vector<BYTE> DownloadImageBytes(
 	DWORD avail = 0;
 	while (WinHttpQueryDataAvailable(req, &avail) && avail > 0)
 	{
-		if (!state->alive.load() || state->generation.load() != generation)
+		if (!state->alive.load())
 			return {};
 		if (data.size() + avail > kMaxDownloadBytes)
 		{
@@ -342,18 +235,10 @@ std::vector<BYTE> DownloadImageBytes(
 	return data;
 }
 
-template <typename T>
-struct ComPtr
-{
-	T* ptr = nullptr;
-	~ComPtr() { if (ptr) ptr->Release(); }
-	T** operator&() { return &ptr; }
-	T* operator->() const { return ptr; }
-	explicit operator bool() const { return ptr != nullptr; }
-};
-
 std::shared_ptr<CImagePreview::DecodedImage> DecodeWithWic(const std::vector<BYTE>& bytes)
 {
+	using Microsoft::WRL::ComPtr;
+
 	if (bytes.empty())
 		return nullptr;
 
@@ -367,26 +252,26 @@ std::shared_ptr<CImagePreview::DecodedImage> DecodeWithWic(const std::vector<BYT
 	} uninit_guard{should_uninit};
 
 	ComPtr<IStream> stream;
-	stream.ptr = SHCreateMemStream(bytes.data(), static_cast<UINT>(bytes.size()));
+	stream.Attach(SHCreateMemStream(bytes.data(), static_cast<UINT>(bytes.size())));
 	if (!stream)
 		return nullptr;
 
 	ComPtr<IWICImagingFactory> factory;
 	if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-		IID_PPV_ARGS(&factory.ptr))))
+		IID_PPV_ARGS(&factory))))
 	{
 		return nullptr;
 	}
 
 	ComPtr<IWICBitmapDecoder> decoder;
-	if (FAILED(factory->CreateDecoderFromStream(stream.ptr, nullptr,
-		WICDecodeMetadataCacheOnDemand, &decoder.ptr)))
+	if (FAILED(factory->CreateDecoderFromStream(stream.Get(), nullptr,
+		WICDecodeMetadataCacheOnDemand, &decoder)))
 	{
 		return nullptr;
 	}
 
 	ComPtr<IWICBitmapFrameDecode> frame;
-	if (FAILED(decoder->GetFrame(0, &frame.ptr)))
+	if (FAILED(decoder->GetFrame(0, &frame)))
 		return nullptr;
 
 	UINT w = 0, h = 0;
@@ -397,7 +282,7 @@ std::shared_ptr<CImagePreview::DecodedImage> DecodeWithWic(const std::vector<BYT
 	}
 
 	// Downscale oversized images during WIC decode to bound cached BGRA memory.
-	IWICBitmapSource* source = frame.ptr;
+	IWICBitmapSource* source = frame.Get();
 	ComPtr<IWICBitmapScaler> scaler;
 	if (w > kMaxDecodeWidth || h > kMaxDecodeHeight)
 	{
@@ -406,17 +291,17 @@ std::shared_ptr<CImagePreview::DecodedImage> DecodeWithWic(const std::vector<BYT
 		const double scale = (std::min)(sx, sy);
 		const UINT dst_w = (std::max)(1u, static_cast<UINT>(w * scale));
 		const UINT dst_h = (std::max)(1u, static_cast<UINT>(h * scale));
-		if (SUCCEEDED(factory->CreateBitmapScaler(&scaler.ptr)) &&
-			SUCCEEDED(scaler->Initialize(frame.ptr, dst_w, dst_h, WICBitmapInterpolationModeFant)))
+		if (SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
+			SUCCEEDED(scaler->Initialize(frame.Get(), dst_w, dst_h, WICBitmapInterpolationModeFant)))
 		{
-			source = scaler.ptr;
+			source = scaler.Get();
 			w = dst_w;
 			h = dst_h;
 		}
 	}
 
 	ComPtr<IWICBitmapSource> converted;
-	if (FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppPBGRA, source, &converted.ptr)))
+	if (FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppPBGRA, source, &converted)))
 		return nullptr;
 
 	auto img = std::make_shared<CImagePreview::DecodedImage>();
@@ -442,6 +327,39 @@ std::shared_ptr<CImagePreview::DecodedImage> DecodeWithWic(const std::vector<BYT
 	}
 
 	return img;
+}
+
+RECT GetAnchorWorkArea(HWND owner, POINT& in_out_pt)
+{
+	ClientToScreen(owner, &in_out_pt);
+	HMONITOR mon = MonitorFromPoint(in_out_pt, MONITOR_DEFAULTTONEAREST);
+	MONITORINFO mi{sizeof(mi)};
+	GetMonitorInfo(mon, &mi);
+	return mi.rcWork;
+}
+
+void ShowPopupAt(HWND popup, POINT anchor, const RECT& wa, int client_w, int client_h)
+{
+	RECT rc{0, 0, client_w, client_h};
+	AdjustWindowRectEx(&rc, WS_POPUP | WS_BORDER, FALSE, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+	const int win_w = rc.right - rc.left;
+	const int win_h = rc.bottom - rc.top;
+
+	// Place to the right or left of the cursor and vertically centered to avoid covering the link.
+	// Mirrors ptt-term's getLeft() and getTop() in src/plugins/media_previewer/image_preview_util.js.
+	int x = anchor.x + 20;
+	if (x + win_w > wa.right - 20)
+		x = (std::max)(static_cast<int>(wa.left + 20), static_cast<int>(anchor.x - 20 - win_w));
+
+	const int max_y = (std::max)(static_cast<int>(wa.top + 20), static_cast<int>(wa.bottom - 20 - win_h));
+	int y = anchor.y - win_h / 2;
+	if (y < wa.top + 20)
+		y = wa.top + 20;
+	if (y > max_y)
+		y = max_y;
+
+	SetWindowPos(popup, HWND_TOPMOST, x, y, win_w, win_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	InvalidateRect(popup, nullptr, FALSE);
 }
 
 } // namespace
@@ -514,9 +432,15 @@ std::string CImagePreview::NormalizeDomain(const char* raw)
 	const size_t scheme = s.find("://");
 	if (scheme != std::string::npos)
 		s = s.substr(scheme + 3);
-	const size_t cut = s.find_first_of("/:?#");
-	if (cut != std::string::npos)
-		s.resize(cut);
+	const size_t auth_end = s.find_first_of("/?#");
+	if (auth_end != std::string::npos)
+		s.resize(auth_end);
+	const size_t at_pos = s.rfind('@');
+	if (at_pos != std::string::npos)
+		s = s.substr(at_pos + 1);
+	const size_t port_pos = s.find(':');
+	if (port_pos != std::string::npos)
+		s.resize(port_pos);
 	while (!s.empty() && s.front() == '.')
 		s.erase(s.begin());
 	while (!s.empty() && s.back() == '.')
@@ -524,6 +448,120 @@ std::string CImagePreview::NormalizeDomain(const char* raw)
 	for (char& ch : s)
 		ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
 	return s;
+}
+
+std::vector<std::string> CImagePreview::ParseTrustedDomains(const char* raw_domains)
+{
+	std::vector<std::string> result;
+	const std::string src = (raw_domains != nullptr) ? raw_domains : kDefaultTrustedDomains;
+	size_t i = 0;
+	while (i < src.size())
+	{
+		while (i < src.size() && (src[i] == ',' || std::isspace(static_cast<unsigned char>(src[i]))))
+			++i;
+		if (i >= src.size())
+			break;
+		size_t j = i;
+		while (j < src.size() && src[j] != ',' && !std::isspace(static_cast<unsigned char>(src[j])))
+			++j;
+		std::string d = NormalizeDomain(src.substr(i, j - i).c_str());
+		if (!d.empty())
+			result.push_back(std::move(d));
+		i = j;
+	}
+	return result;
+}
+
+// Restrict pre-fetch requests to trusted image domains and known URL patterns.
+// Mirrors ptt-term's resolveImageUrl() in src/plugins/media_previewer/image_preview_util.js.
+CImagePreview::ResolveResult CImagePreview::ResolveImageUrl(
+	const char* raw_url, bool whitelist_only, const char* trusted_domains_raw)
+{
+	if (!raw_url || !*raw_url)
+		return {};
+
+	std::string url(raw_url);
+	while (!url.empty() && std::isspace(static_cast<unsigned char>(url.back())))
+		url.pop_back();
+
+	if (!StartsWithNoCase(url, "http://") && !StartsWithNoCase(url, "https://"))
+		return {};
+
+	const size_t scheme_end = url.find("://") + 3;
+	const size_t path_pos = url.find('/', scheme_end);
+	const size_t q_pos = url.find_first_of("?#");
+	const size_t hash_pos = url.find('#');
+	const std::string base = (q_pos == std::string::npos) ? url : url.substr(0, q_pos);
+	const std::string no_hash = (hash_pos == std::string::npos) ? url : url.substr(0, hash_pos);
+
+	const bool has_image_ext = HasImageExt(base) || HasImageExt(no_hash);
+
+	// Reject userinfo (@) in authority to prevent trusted-domain bypasses like https://trusted:x@evil.example/a.jpg.
+	if (HasUserInfoInAuthority(url))
+	{
+		if (has_image_ext)
+			return {{}, L"不支援含 @ 驗證資訊的網址"};
+		return {};
+	}
+
+	const std::string host = ExtractHost(url);
+	if (host.empty())
+		return {};
+
+	const std::vector<std::string> trusted = ParseTrustedDomains(trusted_domains_raw);
+	const bool is_trusted = IsTrustedImageDomain(host, trusted);
+	if (whitelist_only && !is_trusted)
+	{
+		if (has_image_ext)
+			return {{}, L"網域不在信任清單"};
+		return {};
+	}
+
+	if ((_stricmp(host.c_str(), "imgur.com") == 0 ||
+		_stricmp(host.c_str(), "i.imgur.com") == 0 ||
+		_stricmp(host.c_str(), "m.imgur.com") == 0) &&
+		path_pos != std::string::npos)
+	{
+		std::string path = base.substr(path_pos + 1);
+		if (StartsWithNoCase(path, "gallery/"))
+			path.erase(0, 8);
+		else if (StartsWithNoCase(path, "a/"))
+			path.erase(0, 2);
+
+		if (!path.empty() && path.find('/') == std::string::npos)
+		{
+			std::string id = path;
+			std::string ext = "jpg";
+			const size_t dot = path.find('.');
+			if (dot != std::string::npos)
+			{
+				if (!HasImageExt(path) || path.find('.', dot + 1) != std::string::npos)
+					return {{}, L"不支援此 Imgur 連結格式"};
+				id = path.substr(0, dot);
+				ext = path.substr(dot + 1);
+			}
+			const bool alnum_id = !id.empty() && std::all_of(id.begin(), id.end(),
+				[](unsigned char c) { return std::isalnum(c) != 0; });
+			if (alnum_id)
+				return {"https://i.imgur.com/" + id + "." + ext, L""};
+		}
+		return {{}, L"不支援此 Imgur 連結格式"};
+	}
+
+	if (_stricmp(host.c_str(), "pbs.twimg.com") == 0 &&
+		path_pos != std::string::npos &&
+		StartsWithNoCase(url.substr(path_pos), "/media/"))
+	{
+		return {url, L""};
+	}
+
+	if (has_image_ext)
+		return {url, L""};
+
+	if (is_trusted)
+		return {{}, L"非直接圖片網址"};
+
+	return {};
 }
 
 void CImagePreview::OnHover(HWND owner, const char* url, POINT client_pt,
@@ -559,7 +597,6 @@ void CImagePreview::OnHover(HWND owner, const char* url, POINT client_pt,
 	pending_error_ = res.error_reason;
 	active_url_.clear();
 	error_reason_.clear();
-	state_->generation.fetch_add(1);
 	StartFetch();
 }
 
@@ -573,7 +610,6 @@ void CImagePreview::Hide()
 	status_host_.clear();
 	preview_state_ = PreviewState::Hidden;
 	current_image_.reset();
-	state_->generation.fetch_add(1);
 	if (popup_ && IsWindow(popup_))
 		ShowWindow(popup_, SW_HIDE);
 }
@@ -581,15 +617,7 @@ void CImagePreview::Hide()
 void CImagePreview::Destroy()
 {
 	state_->alive.store(false);
-	state_->generation.fetch_add(1);
-	pending_url_.clear();
-	pending_raw_url_.clear();
-	pending_error_.clear();
-	error_reason_.clear();
-	active_url_.clear();
-	status_host_.clear();
-	preview_state_ = PreviewState::Hidden;
-	current_image_.reset();
+	Hide();
 	if (popup_ && IsWindow(popup_))
 		DestroyWindow(popup_);
 	popup_ = nullptr;
@@ -603,7 +631,9 @@ void CImagePreview::StartFetch()
 
 	if (!pending_error_.empty())
 	{
-		status_host_ = ExtractHost(pending_raw_url_);
+		status_host_ = (pending_raw_url_.find("://") != std::string::npos)
+			? NormalizeDomain(pending_raw_url_.c_str())
+			: std::string{};
 		error_reason_ = pending_error_;
 		ShowStatusPopup(PreviewState::Error);
 		return;
@@ -613,18 +643,34 @@ void CImagePreview::StartFetch()
 		return;
 
 	const std::string url = pending_url_;
-	const uint64_t gen = state_->generation.load();
 
+	std::shared_ptr<std::vector<BYTE>> cached_bytes;
+	bool already_inflight = false;
 	{
 		std::lock_guard<std::mutex> lock(state_->cache_mutex);
-		for (const auto& entry : state_->cache)
+		const auto it = std::find_if(state_->cache.begin(), state_->cache.end(),
+			[&url](const auto& entry) { return entry.first == url; });
+		if (it != state_->cache.end())
 		{
-			if (entry.first == url)
-			{
-				active_url_ = url;
-				ShowImage(entry.second);
-				return;
-			}
+			cached_bytes = it->second;
+			auto entry = std::move(*it);
+			state_->cache.erase(it);
+			state_->cache.push_back(std::move(entry));
+		}
+		else
+		{
+			already_inflight = !state_->inflight.insert(url).second;
+		}
+	}
+
+	if (cached_bytes)
+	{
+		std::shared_ptr<DecodedImage> img = DecodeWithWic(*cached_bytes);
+		if (img)
+		{
+			active_url_ = url;
+			ShowImage(img);
+			return;
 		}
 	}
 
@@ -632,83 +678,56 @@ void CImagePreview::StartFetch()
 	error_reason_.clear();
 	ShowStatusPopup(PreviewState::Loading);
 
+	if (already_inflight)
+		return;
+
 	std::shared_ptr<SharedState> state = state_;
 	HWND popup = popup_;
-	std::thread([state, gen, url, popup]() {
-		if (!state->alive.load() || state->generation.load() != gen)
-			return;
-
+	std::thread([state, url, popup]() {
 		std::shared_ptr<DecodedImage> img;
+		std::vector<BYTE> bytes;
 		std::wstring err;
-		const std::vector<BYTE> bytes = DownloadImageBytes(url, state, gen, err);
-		if (!bytes.empty() && state->alive.load() && state->generation.load() == gen)
+		if (state->alive.load())
 		{
-			img = DecodeWithWic(bytes);
-			if (!img && err.empty())
-				err = L"圖片格式無法解碼";
-		}
-		else if (bytes.empty() && err.empty())
-		{
-			err = L"連線失敗或逾時";
-		}
-
-		if (!state->alive.load() || state->generation.load() != gen)
-			return;
-
-		if (img)
-		{
-			std::lock_guard<std::mutex> lock(state->cache_mutex);
-			state->cache.emplace_back(url, img);
-			size_t total_bytes = 0;
-			for (const auto& entry : state->cache)
-				total_bytes += entry.second->bgra.size();
-			while (state->cache.size() > 1 &&
-				(state->cache.size() > kMaxCacheItems || total_bytes > kMaxCacheBytes))
+			bytes = DownloadImageBytes(url, state, err);
+			if (!bytes.empty() && state->alive.load())
 			{
-				total_bytes -= state->cache.front().second->bgra.size();
-				state->cache.pop_front();
+				img = DecodeWithWic(bytes);
+				if (!img && err.empty())
+					err = L"圖片格式無法解碼";
+			}
+			else if (bytes.empty() && err.empty())
+			{
+				err = L"連線失敗或逾時";
 			}
 		}
 
-		auto* payload = new PreviewPayload{gen, url, std::move(img), std::move(err)};
+		{
+			std::lock_guard<std::mutex> lock(state->cache_mutex);
+			state->inflight.erase(url);
+			if (img && !bytes.empty() && state->alive.load())
+			{
+				auto raw = std::make_shared<std::vector<BYTE>>(std::move(bytes));
+				state->cache.emplace_back(url, std::move(raw));
+				size_t total_bytes = 0;
+				for (const auto& entry : state->cache)
+					total_bytes += entry.second->size();
+				while (state->cache.size() > 1 &&
+					(state->cache.size() > kMaxCacheItems || total_bytes > kMaxCacheBytes))
+				{
+					total_bytes -= state->cache.front().second->size();
+					state->cache.pop_front();
+				}
+			}
+		}
+
+		if (!state->alive.load())
+			return;
+
+		auto* payload = new PreviewPayload{url, std::move(img), std::move(err)};
 		if (!IsWindow(popup) || !PostMessage(popup, kMsgPreviewReady, 0, reinterpret_cast<LPARAM>(payload)))
 			delete payload;
 	}).detach();
-}
-
-void CImagePreview::PositionAndShowPopup(int client_w, int client_h)
-{
-	if (!popup_ || !owner_ || !IsWindow(popup_))
-		return;
-
-	POINT anchor = client_pt_;
-	ClientToScreen(owner_, &anchor);
-
-	HMONITOR mon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
-	MONITORINFO mi{sizeof(mi)};
-	GetMonitorInfo(mon, &mi);
-	const RECT wa = mi.rcWork;
-
-	RECT rc{0, 0, client_w, client_h};
-	AdjustWindowRectEx(&rc, WS_POPUP | WS_BORDER, FALSE, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
-	const int win_w = rc.right - rc.left;
-	const int win_h = rc.bottom - rc.top;
-
-	// Place to the right or left of the cursor and vertically centered to avoid covering the link.
-	// Mirrors ptt-term's getLeft() and getTop() in src/plugins/media_previewer/image_preview_util.js.
-	int x = anchor.x + 20;
-	if (x + win_w > wa.right - 20)
-		x = (std::max)(static_cast<int>(wa.left + 20), static_cast<int>(anchor.x - 20 - win_w));
-
-	const int max_y = (std::max)(static_cast<int>(wa.top + 20), static_cast<int>(wa.bottom - 20 - win_h));
-	int y = anchor.y - win_h / 2;
-	if (y < wa.top + 20)
-		y = wa.top + 20;
-	if (y > max_y)
-		y = max_y;
-
-	SetWindowPos(popup_, HWND_TOPMOST, x, y, win_w, win_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-	InvalidateRect(popup_, nullptr, FALSE);
 }
 
 // Mirrors ptt-term's ImagePreviewer.OnHover loading/failed status labels in src/plugins/media_previewer/ImagePreviewer.js.
@@ -752,7 +771,9 @@ void CImagePreview::ShowStatusPopup(PreviewState state)
 
 	const int w = (std::max)(130, static_cast<int>(calc.right - calc.left) + 24);
 	const int h = (std::max)(30, static_cast<int>(calc.bottom - calc.top) + 14);
-	PositionAndShowPopup(w, h);
+	POINT anchor = client_pt_;
+	const RECT wa = GetAnchorWorkArea(owner_, anchor);
+	ShowPopupAt(popup_, anchor, wa, w, h);
 }
 
 void CImagePreview::ShowImage(const std::shared_ptr<DecodedImage>& img)
@@ -764,12 +785,7 @@ void CImagePreview::ShowImage(const std::shared_ptr<DecodedImage>& img)
 	current_image_ = img;
 
 	POINT anchor = client_pt_;
-	ClientToScreen(owner_, &anchor);
-
-	HMONITOR mon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
-	MONITORINFO mi{sizeof(mi)};
-	GetMonitorInfo(mon, &mi);
-	const RECT wa = mi.rcWork;
+	const RECT wa = GetAnchorWorkArea(owner_, anchor);
 
 	// Cap preview dimensions to 90% width x 80% height of the terminal viewport (clamped to monitor work area).
 	// Mirrors ptt-term's getImageRenderedSize() in src/plugins/media_previewer/image_preview_util.js.
@@ -793,7 +809,7 @@ void CImagePreview::ShowImage(const std::shared_ptr<DecodedImage>& img)
 		draw_h = (std::max)(1, static_cast<int>(draw_h * scale));
 	}
 
-	PositionAndShowPopup(draw_w, draw_h);
+	ShowPopupAt(popup_, anchor, wa, draw_w, draw_h);
 }
 
 LRESULT CALLBACK CImagePreview::WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
@@ -813,7 +829,7 @@ LRESULT CALLBACK CImagePreview::WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPAR
 		auto* payload = reinterpret_cast<PreviewPayload*>(lparam);
 		if (self && payload &&
 			self->state_->alive.load() &&
-			payload->generation == self->state_->generation.load())
+			self->pending_url_ == payload->url)
 		{
 			if (payload->image)
 			{

@@ -4,7 +4,6 @@
 #include "AppConfig.h"
 #include "ImagePreview.h"
 
-#include <cctype>
 #include <string>
 
 #ifdef _DEBUG
@@ -18,9 +17,9 @@ CImagePreviewPage::CImagePreviewPage() : CPropertyPage(CImagePreviewPage::IDD)
 }
 
 BEGIN_MESSAGE_MAP(CImagePreviewPage, CPropertyPage)
-	ON_BN_CLICKED(IDC_IMG_PREVIEW_ENABLE, OnToggleOption)
-	ON_BN_CLICKED(IDC_IMG_PREVIEW_WHITELIST, OnToggleOption)
-	ON_LBN_SELCHANGE(IDC_IMG_TRUSTED_LIST, OnSelChangeList)
+	ON_BN_CLICKED(IDC_IMG_PREVIEW_ENABLE, UpdateUI)
+	ON_BN_CLICKED(IDC_IMG_PREVIEW_WHITELIST, UpdateUI)
+	ON_LBN_SELCHANGE(IDC_IMG_TRUSTED_LIST, UpdateUI)
 	ON_BN_CLICKED(IDC_IMG_DOMAIN_ADD, OnAddDomain)
 	ON_BN_CLICKED(IDC_IMG_DOMAIN_DEL, OnDelDomain)
 	ON_BN_CLICKED(IDC_IMG_DOMAIN_RESET, OnResetDomains)
@@ -43,23 +42,11 @@ void CImagePreviewPage::PopulateDomainList(LPCTSTR domains_csv)
 		return;
 	list->ResetContent();
 
-	const std::string src = (domains_csv && *domains_csv)
-		? domains_csv
-		: CImagePreview::DefaultTrustedDomains();
-	size_t i = 0;
-	while (i < src.size())
+	// Keep an explicit empty string as empty; only fall back to defaults when null.
+	for (const std::string& domain : CImagePreview::ParseTrustedDomains(domains_csv))
 	{
-		while (i < src.size() && (src[i] == ',' || std::isspace(static_cast<unsigned char>(src[i]))))
-			++i;
-		if (i >= src.size())
-			break;
-		size_t j = i;
-		while (j < src.size() && src[j] != ',' && !std::isspace(static_cast<unsigned char>(src[j])))
-			++j;
-		const std::string domain = CImagePreview::NormalizeDomain(src.substr(i, j - i).c_str());
-		if (!domain.empty() && list->FindStringExact(-1, domain.c_str()) == LB_ERR)
+		if (list->FindStringExact(-1, domain.c_str()) == LB_ERR)
 			list->AddString(domain.c_str());
-		i = j;
 	}
 }
 
@@ -80,16 +67,6 @@ void CImagePreviewPage::UpdateUI()
 	GetDlgItem(IDC_IMG_DOMAIN_DEL)->EnableWindow(list_enabled && has_sel);
 }
 
-void CImagePreviewPage::OnToggleOption()
-{
-	UpdateUI();
-}
-
-void CImagePreviewPage::OnSelChangeList()
-{
-	UpdateUI();
-}
-
 void CImagePreviewPage::OnAddDomain()
 {
 	CString raw;
@@ -98,25 +75,14 @@ void CImagePreviewPage::OnAddDomain()
 	if (!list)
 		return;
 
-	const std::string src(raw);
-	size_t i = 0;
-	while (i < src.size())
+	for (const std::string& domain : CImagePreview::ParseTrustedDomains(raw))
 	{
-		while (i < src.size() && (src[i] == ',' || std::isspace(static_cast<unsigned char>(src[i]))))
-			++i;
-		if (i >= src.size())
-			break;
-		size_t j = i;
-		while (j < src.size() && src[j] != ',' && !std::isspace(static_cast<unsigned char>(src[j])))
-			++j;
-		const std::string domain = CImagePreview::NormalizeDomain(src.substr(i, j - i).c_str());
-		if (!domain.empty() && list->FindStringExact(-1, domain.c_str()) == LB_ERR)
+		if (list->FindStringExact(-1, domain.c_str()) == LB_ERR)
 		{
 			const int idx = list->AddString(domain.c_str());
 			if (idx != LB_ERR)
 				list->SetCurSel(idx);
 		}
-		i = j;
 	}
 
 	SetDlgItemText(IDC_IMG_DOMAIN_EDIT, _T(""));

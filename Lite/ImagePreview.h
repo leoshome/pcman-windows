@@ -3,11 +3,11 @@
 #include <windows.h>
 
 #include <atomic>
-#include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -26,9 +26,15 @@ public:
 	struct SharedState
 	{
 		std::atomic<bool> alive{true};
-		std::atomic<uint64_t> generation{0};
 		std::mutex cache_mutex;
-		std::deque<std::pair<std::string, std::shared_ptr<DecodedImage>>> cache;
+		std::deque<std::pair<std::string, std::shared_ptr<std::vector<BYTE>>>> cache;
+		std::unordered_set<std::string> inflight;
+	};
+
+	struct ResolveResult
+	{
+		std::string url;
+		std::wstring error_reason;
 	};
 
 	CImagePreview();
@@ -39,11 +45,16 @@ public:
 
 	static const char* DefaultTrustedDomains();
 	static std::string NormalizeDomain(const char* raw);
+	static std::vector<std::string> ParseTrustedDomains(const char* raw_domains);
+	static ResolveResult ResolveImageUrl(const char* raw_url, bool whitelist_only, const char* trusted_domains);
 
 	// All public methods must be called on the UI thread owning |owner|.
+	// The popup window is created lazily only when |enabled| is true and hovering a valid image URL.
 	void OnHover(HWND owner, const char* url, POINT client_pt,
 		bool enabled, bool whitelist_only, const char* trusted_domains);
+	// Safe no-op when hidden or never initialized; call unconditionally even if preview was later disabled.
 	void Hide();
+	// Safe no-op when never initialized; call unconditionally on owner teardown to stop in-flight fetches.
 	void Destroy();
 
 private:
@@ -58,7 +69,6 @@ private:
 	static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 	void EnsureWindow(HWND owner);
 	void StartFetch();
-	void PositionAndShowPopup(int client_w, int client_h);
 	void ShowStatusPopup(PreviewState state);
 	void ShowImage(const std::shared_ptr<DecodedImage>& img);
 	std::wstring StatusText() const;
