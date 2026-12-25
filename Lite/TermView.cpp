@@ -121,6 +121,7 @@ BEGIN_MESSAGE_MAP(CTermView, CWnd)
 	ON_REGISTERED_MESSAGE(WM_FINDREPLACE, OnFind)
 	ON_COMMAND_RANGE(CSearchPluginCollection::ID_SEARCHPLUGIN00, CSearchPluginCollection::ID_SEARCHPLUGIN31, OnSearchPlugin)
 	ON_COMMAND(CSearchPluginCollection::ID_TRANSLATION, OnTranslation)
+	ON_COMMAND(CSearchPluginCollection::ID_GOOGLE_SEARCH_MISSING, OnGoogleSearchMissing)
 END_MESSAGE_MAP()
 
 CFont fnt;
@@ -1046,17 +1047,24 @@ void CTermView::OnContextMenu(CWnd* pWnd, CPoint point)
 	}
 
 	int c = GetMenuItemCount(parent->edit_menu);
+	int appendedCount = 2;
 	AppendMenu(parent->edit_menu, MF_SEPARATOR, 0, NULL);
 	HMENU config = GetSubMenu(parent->main_menu, 2);
 	char str[40];
 	GetMenuString(config, ID_VIEW_FULLSCR, str, sizeof(str), MF_BYCOMMAND);
 	AppendMenu(parent->edit_menu, MF_STRING, ID_VIEW_FULLSCR, str);
+	if (sel.GetLength() > 0)
+	{
+		appendedCount += SearchPluginCollection.AppendGoogleSearchItem(parent->edit_menu, DecodeText(sel));
+	}
 
 	UINT cmd =::TrackPopupMenu(parent->edit_menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_RIGHTBUTTON,
 							   point.x, point.y, 0, parent->m_hWnd, NULL);
 
-	RemoveMenu(parent->edit_menu, c, MF_BYPOSITION);
-	RemoveMenu(parent->edit_menu, c, MF_BYPOSITION);
+	while (appendedCount-- > 0)
+	{
+		RemoveMenu(parent->edit_menu, c, MF_BYPOSITION);
+	}
 	if (!contextUrl.IsEmpty())
 	{
 		RemoveMenu(parent->edit_menu, 0, MF_BYPOSITION);
@@ -3480,6 +3488,11 @@ void CTermView::OnTranslation()
 {
 	if (telnet && telnet->sync_output.Active()) return;
 	AppConfig.hyper_links.OpenURL(SearchPluginCollection.UrlForTranslate(GetSelText()));
+}
+
+void CTermView::OnGoogleSearchMissing()
+{
+	::MessageBoxW(m_hWnd, L"找不到 Google 搜尋外掛設定（searchplugins\\google.xml）。", L"PCMan", MB_OK | MB_ICONINFORMATION);
 }
 
 void CTermView::OnRButtonDblClk(UINT nFlags, CPoint point_In)

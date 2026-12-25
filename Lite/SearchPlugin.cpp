@@ -1,6 +1,7 @@
 ﻿#include "stdafx.h"
 
 #include "SearchPlugin.h"
+#include "GoogleSearch.h"
 #include "StrUtils.h"
 #include "SimpXmlParser.h"
 #include "OleImage.h"
@@ -536,3 +537,26 @@ HMENU CSearchPluginCollection::CreateTranMenu(CString TextContent)
 	return tran_menu;
 }
 
+int CSearchPluginCollection::AppendGoogleSearchItem(HMENU menu, const CStringW& selectedText)
+{
+	const std::wstring normalized = GoogleSearch::NormalizeQuery(static_cast<LPCWSTR>(selectedText));
+	if (normalized.empty())
+		return 0;
+
+	LoadAll();
+	int googleIndex = -1;
+	for (int i = 0; i < GetCount(); ++i)
+	{
+		const char* name = GetField(i, SHORTNAME);
+		if (name && _stricmp(name, "Google") == 0)
+		{
+			googleIndex = i;
+			break;
+		}
+	}
+	const UINT cmdId = googleIndex >= 0 ? (ID_SEARCHPLUGIN00 + googleIndex) : ID_GOOGLE_SEARCH_MISSING;
+	const std::wstring label = GoogleSearch::FormatMenuLabel(normalized);
+	AppendMenu(menu, MF_SEPARATOR, 0, NULL);
+	::AppendMenuW(menu, MF_STRING, cmdId, label.c_str());
+	return 2;
+}

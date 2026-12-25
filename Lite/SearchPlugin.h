@@ -82,10 +82,12 @@ public:
 		ID_SEARCHPLUGIN01 = ID_SEARCHPLUGIN02 - 1,
 		ID_SEARCHPLUGIN00 = ID_SEARCHPLUGIN01 - 1,
 		ID_TRANSLATION = ID_SEARCHPLUGIN00 - 1,
+		ID_GOOGLE_SEARCH_MISSING = ID_TRANSLATION - 1,
 	};
 	
 	HMENU CreateSearchMenu();
 	HMENU CreateTranMenu(CString TextContent);
+	int AppendGoogleSearchItem(HMENU menu, const CStringW& selectedText);
 	void LoadAll();
 
 	int MaxTranLength;
