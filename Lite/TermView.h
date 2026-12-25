@@ -213,6 +213,7 @@ public:
 	afx_msg void OnEditOpenURL(UINT id);
 	afx_msg void OnSearchPlugin(UINT id);
 	afx_msg void OnTranslation();
+	afx_msg void OnGoogleSearchMissing();
 
 	DECLARE_MESSAGE_MAP()
 protected:
